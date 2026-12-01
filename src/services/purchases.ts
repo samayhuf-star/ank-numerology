@@ -1,10 +1,12 @@
 import { Platform } from 'react-native';
 import Purchases, { LOG_LEVEL, type CustomerInfo, type PurchasesPackage } from 'react-native-purchases';
 import RevenueCatUI from 'react-native-purchases-ui';
+import { PRO_PLAN_SPECS, matchPlanPackage, plansFromStore, type DisplayPlan } from '../logic/paywall';
 
 // RevenueCat setup (create these in the dashboard before TestFlight):
-//  Entitlement "pro"            -> weekly + monthly + annual subscriptions + lifetime (offering "default":
-//                                  ank_pro_weekly, ank_pro_monthly, ank_pro_yearly, ank_pro_lifetime non-consumable)
+//  Entitlement "pro"            -> weekly, monthly, and yearly subscriptions (each with a 7-day free trial)
+//                                  plus lifetime (offering "default": ank_pro_weekly, ank_pro_monthly,
+//                                  ank_pro_yearly, ank_pro_lifetime non-consumable)
 //  Entitlement "report_buyer"   -> granted on first Name Report purchase (promotional, lifetime)
 //  Offering "name_report"       -> one package, product "ank_name_report" (Complete Report): Rs 499 India, $9.99 rest of world
 export const ENT_PRO = 'pro';
@@ -87,20 +89,26 @@ export async function showProPaywall(): Promise<boolean> {
   return entitlementsFrom(await Purchases.getCustomerInfo()).pro;
 }
 
-export type ProPlan = { key: 'weekly' | 'monthly' | 'annual' | 'lifetime'; label: string; pkg: PurchasesPackage };
-const PLAN_ORDER: [ProPlan['key'], string, string][] = [['weekly', 'WEEKLY', 'Weekly'], ['monthly', 'MONTHLY', 'Monthly'], ['annual', 'ANNUAL', 'Yearly'], ['lifetime', 'LIFETIME', 'Lifetime']];
+export type ProPlan = DisplayPlan & { pkg?: PurchasesPackage };
 
-/** Pro plans from the "default" offering, in the order weekly, monthly, annual, lifetime. */
+/** All 4 Pro plans. Live localized prices when the "default" offering is loaded, otherwise the USD fallbacks. */
 export async function proPlans(): Promise<ProPlan[]> {
-  if (!configured) return [];
+  if (!configured) return plansFromStore(null);
   try {
     const cur = (await Purchases.getOfferings()).current;
-    if (!cur) return [];
-    return PLAN_ORDER.flatMap(([key, type, label]) => {
-      const pkg = cur.availablePackages.find((p) => p.packageType === type) ?? cur.availablePackages.find((p) => p.product.identifier.includes(key === 'annual' ? 'year' : key));
-      return pkg ? [{ key, label, pkg }] : [];
+    if (!cur) return plansFromStore(null);
+    const rows = cur.availablePackages.map((pkg) => ({
+      packageType: pkg.packageType,
+      identifier: pkg.product.identifier,
+      priceString: pkg.product.priceString,
+      pkg,
+    }));
+    return plansFromStore(rows).map((plan) => {
+      const spec = PRO_PLAN_SPECS.find((s) => s.key === plan.key)!;
+      const row = matchPlanPackage(rows, spec);
+      return row ? { ...plan, pkg: row.pkg } : plan;
     });
-  } catch { return []; }
+  } catch { return plansFromStore(null); }
 }
 
 export async function buyPlan(pkg: PurchasesPackage): Promise<BuyResult> {

@@ -1,35 +1,56 @@
 import { goalLines } from '../logic/goal';
+import { autoRenewDisclosure, normalizeEntry, paywallExit, planDetail, plansFromStore, trialLead, type DisplayPlan } from '../logic/paywall';
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, Text } from 'react-native';
-import { useRouter } from 'expo-router';
+import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, H1, P, Screen } from '../components/ui';
 import { useStore } from '../store';
 import { useAuth } from '../services/auth';
 import { restoreReports } from '../services/restoreReports';
-import { buyPlan, proPlans, purchasesReady, refreshEntitlements, restore, showProPaywall, type ProPlan } from '../services/purchases';
+import { buyPlan, proPlans, purchasesReady, refreshEntitlements, restore, type ProPlan } from '../services/purchases';
+import { CONFIG } from '../config';
 import { C, F } from '../theme';
 
-// Pro plans: weekly, monthly, annual and lifetime from the RevenueCat "default" offering (RevenueCat's own paywall
-// is the fallback when the offering can't be loaded). The Name Report stays a separate consumable. Restore is always available.
+// Custom paywall for the 4 Pro plans. Prices come from the RevenueCat "default" offering when it loads,
+// and fall back to the USD amounts otherwise. Trial copy is always 7 days for Weekly, Monthly, and Yearly.
+// The Name Report stays a separate purchase.
 export default function Paywall() {
   const router = useRouter(); const { s, set } = useStore();
   const auth = useAuth();
+  const entry = normalizeEntry(useLocalSearchParams<{ entry?: string | string[] }>().entry);
+  const fromOnboarding = entry === 'onboarding';
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
-  const [plans, setPlans] = useState<ProPlan[]>([]); const [pick, setPick] = useState<ProPlan['key']>('annual');
-  useEffect(() => { proPlans().then((p) => { setPlans(p); if (p.length && !p.some((x) => x.key === 'annual')) setPick(p[0].key); }); }, []);
-  async function buy() {
-    const plan = plans.find((p) => p.key === pick); if (!plan || inFlight.current) return;
-    inFlight.current = true; setBusy(true); setMsg('');
-    try { const r = await buyPlan(plan.pkg); if (r.ok) { const e = await apply(); if (e?.pro) router.back(); } else if (!r.cancelled) setMsg(r.message ?? 'Purchase failed'); }
-    finally { inFlight.current = false; setBusy(false); }
+  const [plans, setPlans] = useState<ProPlan[]>(() => plansFromStore(null));
+  const [pick, setPick] = useState<DisplayPlan['key']>('annual');
+  useEffect(() => { let on = true; proPlans().then((p) => { if (on) setPlans(p); }); return () => { on = false; }; }, []);
+  const selected = plans.find((p) => p.key === pick) ?? plans[0];
+
+  function leave() {
+    const exit = paywallExit(entry, router.canGoBack());
+    if (exit.kind === 'back') router.back();
+    else router.replace(exit.href);
   }
   async function apply() { const e = await refreshEntitlements(); if (e) set((c) => ({ ent: { pro: e.pro, reportBuyer: e.reportBuyer || c.ent.reportBuyer } })); return e; }
-  async function open() {
-    if (inFlight.current) return;
+  async function buy() {
+    if (!selected || inFlight.current) return;
     inFlight.current = true; setBusy(true); setMsg('');
-    try { if (!purchasesReady()) { setMsg('Purchases are not set up in this build yet.'); return; } await showProPaywall(); const e = await apply(); if (e?.pro) router.back(); }
-    catch (e: any) { setMsg(e?.message ?? 'Something went wrong. Please try again.'); } finally { inFlight.current = false; setBusy(false); }
+    try {
+      let pkg = plans.find((p) => p.key === selected.key)?.pkg;
+      if (!pkg) {
+        const fresh = await proPlans();
+        setPlans(fresh);
+        pkg = fresh.find((p) => p.key === selected.key)?.pkg;
+      }
+      if (!pkg) {
+        setMsg(purchasesReady() ? 'That plan is not available from the store right now. Please try again.' : 'Purchases are not set up in this build yet.');
+        return;
+      }
+      const r = await buyPlan(pkg);
+      if (r.ok) { const e = await apply(); if (e?.pro) leave(); }
+      else if (!r.cancelled) setMsg(r.message ?? 'Purchase failed');
+    } catch (e: any) { setMsg(e?.message ?? 'Something went wrong. Please try again.'); }
+    finally { inFlight.current = false; setBusy(false); }
   }
   async function doRestore() {
     if (!auth.account) { router.push('/account'); return; }
@@ -45,16 +66,45 @@ export default function Paywall() {
       const found = !!(e?.pro || e?.reportBuyer || rep?.restoredCount || rep?.unusedReports);
       const parts = [e?.pro ? 'Ank Pro restored.' : '', rep?.restoredCount ? `${rep.restoredCount} Complete Report${rep.restoredCount > 1 ? 's' : ''} unlocked again.` : '', rep?.unusedReports ? 'You have a Complete Report you have not used yet. Open Name Report to get it.' : '', !rep && e?.reportBuyer ? 'Could not reach our server to unlock your reports. Check your connection and restore again.' : ''].filter(Boolean);
       setMsg(parts.length ? parts.join(' ') : found ? 'Purchases restored.' : 'No purchases found to restore.');
+      if (fromOnboarding && e?.pro) leave();
     } catch { setMsg('Could not restore. Please try again.'); } finally { inFlight.current = false; setBusy(false); }
   }
   // Do not open a purchase sheet automatically when the user came here to restore.
   return (
-    <Screen><H1>Ank Pro</H1>{goalLines(s.onb?.goal) ? <P muted={false}>{goalLines(s.onb?.goal)!.pro}</P> : null}<P>Unlimited checks for every profile. See plans for the current App Store price, billing period and any trial you’re eligible for before confirming. Cancel in your App Store subscription settings.</P>
+    <Screen>
+      <H1>Ank Pro</H1>
+      {goalLines(s.onb?.goal) ? <P muted={false}>{goalLines(s.onb?.goal)!.pro}</P> : null}
+      <P>Unlimited checks for every profile. Weekly, Monthly, and Yearly start with a 7-day free trial. Lifetime is a one-time purchase.</P>
       {busy ? <ActivityIndicator color={C.gold} /> : null}
       {msg ? <Text accessibilityRole="alert" style={{ color: C.muted, fontFamily: F.sans }}>{msg}</Text> : null}
-      {plans.map((p) => { const on = p.key === pick; const intro = p.pkg.product.introPrice; const period = p.key === 'lifetime' ? 'one-time, yours forever' : p.key === 'annual' ? 'per year' : p.key === 'monthly' ? 'per month' : 'per week';
-        return <Pressable key={p.key} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setPick(p.key)} style={{ borderWidth: 1, borderColor: on ? C.gold : C.border, borderRadius: 14, padding: 14, backgroundColor: C.card }}>
-          <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16 }}>{p.label} · {p.pkg.product.priceString}</Text>
-          <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 13 }}>{period}{intro && intro.price === 0 ? ` · ${intro.periodNumberOfUnits}-${intro.periodUnit.toLowerCase()} free trial` : ''}</Text></Pressable>; })}
-      {plans.length ? <Button title={pick === 'lifetime' ? 'Buy Lifetime' : 'Continue'} disabled={busy} onPress={buy} /> : <Button title="See Pro plans" disabled={busy} onPress={open} />}<Button kind="ghost" title="Restore Purchases" disabled={busy} onPress={doRestore} /><Button kind="ghost" title={auth.account ? 'Manage account' : 'Sign in to restore reports'} disabled={busy} onPress={() => router.push('/account')} /><Button kind="ghost" title="Close" disabled={busy} onPress={() => router.back()} /></Screen>);
+      {plans.map((p) => {
+        const on = p.key === pick;
+        return (
+          <Pressable key={p.key} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${p.label}, ${p.priceString}, ${planDetail(p)}`} onPress={() => setPick(p.key)} style={{ borderWidth: 1, borderColor: on ? C.gold : C.border, borderRadius: 14, padding: 14, backgroundColor: C.card }}>
+            <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16 }}>{p.label} · {p.priceString}</Text>
+            <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 13 }}>{planDetail(p)}</Text>
+          </Pressable>
+        );
+      })}
+      {selected ? <P muted={false} size={14}>{trialLead(selected)}</P> : null}
+      <P size={13}>{autoRenewDisclosure()}</P>
+      <Button title={selected?.trialDays ? 'Start 7-day free trial' : 'Buy Lifetime'} disabled={busy || !selected} onPress={buy} />
+      <Button kind="ghost" title="Restore Purchases" disabled={busy} onPress={doRestore} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 20 }}>
+        <LegalLink title="Privacy Policy" url={CONFIG.privacyUrl} />
+        <LegalLink title="Terms of Use" url={CONFIG.termsUrl} />
+      </View>
+      <Button kind="ghost" title={auth.account ? 'Manage account' : 'Sign in to restore reports'} disabled={busy} onPress={() => router.push('/account')} />
+      {fromOnboarding ? <P size={13}>Close to continue with your free check. You can subscribe later.</P> : null}
+      <Button kind="ghost" title="Close" disabled={busy} onPress={leave} />
+    </Screen>
+  );
+}
+
+function LegalLink({ title, url }: { title: string; url: string }) {
+  return (
+    <Pressable accessibilityRole="link" accessibilityLabel={title} onPress={() => Linking.openURL(url)} style={{ minHeight: 44, justifyContent: 'center' }}>
+      <Text style={{ fontFamily: F.sansMed, fontSize: 15, color: C.gold, textDecorationLine: 'underline' }}>{title}</Text>
+    </Pressable>
+  );
 }

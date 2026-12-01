@@ -11,6 +11,7 @@ import { coverage } from '../i18n';
 import { fromLocale } from '../i18n';
 import { bhagyank, isValidDate, loShuGrid, mulank } from '../engine/numerology';
 import { canCheck, recordCheck } from '../logic/entitlements';
+import { postOnboardingHref } from '../logic/paywall';
 import { daysIndex } from '../engine/cycles';
 import { requestPermission } from '../services/notifications';
 import { setPushConsent } from '../services/push';
@@ -59,7 +60,7 @@ export default function Onboarding() {
     const usage = recordCheck(s.ent, s.usage, today); // the first, free check
     set({ onboarded: true, language: lang, focus, onb, profiles: [{ id, name: name.trim(), day, month, year }], activeId: id,
       usage, notif: { daily, tips, time }, startDay: today, lastOpenDay: today });
-    router.replace('/result');
+    router.replace(postOnboardingHref(s.ent.pro));
   }
 
   const dots = <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center' }}>{Array.from({ length: ONBOARDING_SCREENS }).map((_, i) => <View key={i} style={{ width: i === step ? 20 : 6, height: 6, borderRadius: 3, backgroundColor: i === step ? C.gold : C.border }} />)}</View>;

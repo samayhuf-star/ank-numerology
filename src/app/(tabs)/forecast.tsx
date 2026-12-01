@@ -8,7 +8,7 @@ import { reading } from '../../engine/reading';
 import { MONTHS, YEAR_THEME } from '../../content/en';
 import { C, F } from '../../theme';
 
-const r12 = (a: any) => reading(a, new Date()).months;
+const r12 = (a: Parameters<typeof reading>[0]) => reading(a, new Date()).months;
 
 export default function Forecast() {
   const router = useRouter();
@@ -16,17 +16,28 @@ export default function Forecast() {
   if (!active) return null;
   const open = canOpenFullReport(s.paidProfiles, active.id);
   const shown = open ? r12(active) : r12(active).slice(0, 3);
+  const year = reading(active, new Date());
   return (
-    <Screen>
-      <Eyebrow>Forecast</Eyebrow><H1>Next 12 months</H1>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 160, borderBottomWidth: 1, borderColor: C.border, paddingBottom: 4 }}>
-        {shown.map((p) => (
-          <View key={`${p.year}-${p.month}`} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 3 }}>
-            <Text style={{ color: C.text, fontFamily: F.sansSemi, fontSize: 11 }}>{p.number}</Text>
-            <View style={{ width: '100%', height: p.number * 14, backgroundColor: C.gold, borderTopLeftRadius: 4, borderTopRightRadius: 4 }} />
-            <Text style={{ color: C.muted, fontFamily: F.sans, fontSize: 9 }}>{MONTHS[p.month - 1]}</Text></View>))}
-      </View>
-      <Table head={['Month', 'No.', 'Theme']} widths={[1, 0.6, 2]} rows={shown.map((p) => [`${MONTHS[p.month - 1]} ${p.year}`, p.number, YEAR_THEME[p.number].name])} />
+    <Screen edges={['top']}>
+      <Eyebrow>Forecast</Eyebrow>
+      <H1>The year ahead</H1>
+      <Card gold>
+        <Text style={{ fontFamily: F.serif, color: C.text, fontSize: 22, lineHeight: 28 }}>{`Personal Year ${year.personalYear}`}</Text>
+        <P muted={false}>{`${YEAR_THEME[year.personalYear].name}. ${YEAR_THEME[year.personalYear].focus}`}</P>
+      </Card>
+      <Card>
+        <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 15, lineHeight: 20 }}>Next months</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 4, height: 168, paddingTop: 8 }}>
+          {shown.map((p) => (
+            <View key={`${p.year}-${p.month}`} style={{ flex: 1, alignItems: 'center', justifyContent: 'flex-end', gap: 4, minWidth: 0 }}>
+              <Text style={{ color: C.text, fontFamily: F.sansSemi, fontSize: 11, lineHeight: 14 }}>{p.number}</Text>
+              <View style={{ width: '100%', height: Math.max(8, p.number * 12), backgroundColor: C.gold, borderTopLeftRadius: 6, borderTopRightRadius: 6 }} />
+              <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: C.muted, fontFamily: F.sans, fontSize: 10, lineHeight: 13 }}>{MONTHS[p.month - 1]}</Text>
+            </View>
+          ))}
+        </View>
+      </Card>
+      <Table head={['Month', 'No.', 'Theme']} widths={[1.2, 0.5, 1.6]} rows={shown.map((p) => [`${MONTHS[p.month - 1]} ${p.year}`, p.number, YEAR_THEME[p.number].name])} />
       {!open ? <Card gold><P muted={false}>The other nine months, with what each one means for you, are in your full report.</P><Button title="Unlock the Complete Report" onPress={() => router.push('/name-report')} /></Card> : null}
       <P size={13}>Month numbers follow your Personal Year. They are prompts for reflection, not predictions.</P>
     </Screen>

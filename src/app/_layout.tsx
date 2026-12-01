@@ -3,7 +3,7 @@ import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
-import { useFonts, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
+import { useFonts, Fraunces_500Medium, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { AppState, I18nManager } from 'react-native';
 import { StoreProvider, useStore } from '../store';
@@ -40,7 +40,7 @@ function Boot() {
     });
     return () => sub.remove();
   }, [set]);
-  const [fontsLoaded] = useFonts({ Fraunces_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
+  const [fontsLoaded] = useFonts({ Fraunces_500Medium, Fraunces_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
 
   useEffect(() => { if (fontsLoaded && s.loaded) SplashScreen.hideAsync().catch(() => {}); }, [fontsLoaded, s.loaded]);
 
@@ -78,7 +78,7 @@ function Boot() {
     if (!s.loaded || !s.onboarded) return;
     reschedule(s, active).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.loaded, s.onboarded, s.notif, s.ent.reportBuyer, s.paidProfiles.length, active?.id]);
+  }, [s.loaded, s.onboarded, s.notif, s.ent.reportBuyer, s.paidProfiles.length, active?.id, active?.name, active?.day, active?.month, active?.year]);
 
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((r) => {

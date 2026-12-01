@@ -13,7 +13,8 @@ export default function TabsLayout() {
   });
   return (
     <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: C.gold, tabBarInactiveTintColor: C.muted,
-      tabBarStyle: { backgroundColor: C.card, borderTopColor: C.border } }}>
+      tabBarStyle: { backgroundColor: C.bgDeep, borderTopColor: C.goldLine, borderTopWidth: 1 },
+      tabBarLabelStyle: { fontSize: 11, lineHeight: 14 } }}>
       <Tabs.Screen name="today" options={opt(L('tabs.today'), 'today')} />
       <Tabs.Screen name="chart" options={opt(L('tabs.chart'), 'chart')} />
       <Tabs.Screen name="names" options={opt(L('tabs.names'), 'names')} />

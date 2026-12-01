@@ -8,9 +8,9 @@ export function NameReportBanner() {
   if (!active || s.paidProfiles.includes(active.id)) return null;
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push('/name-report')}
-      style={{ backgroundColor: C.card, borderColor: C.gold, borderWidth: 1, borderRadius: 16, padding: 14 }}>
-      <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 15 }}>Name Report · $9.99</Text>
-      <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 13 }}>Check your name and see what to change. Includes 5 free checks every day for life.</Text>
+      style={{ backgroundColor: C.cardElevated, borderColor: C.gold, borderWidth: 1, borderRadius: 22, padding: 16, gap: 4 }}>
+      <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 15, lineHeight: 20 }}>Name Report · $9.99</Text>
+      <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 13, lineHeight: 19 }}>Check your name and see what to change. Includes 5 free checks every day for life.</Text>
     </Pressable>
   );
 }

@@ -1,30 +1,76 @@
-import React from 'react';
-import { Text, View } from 'react-native';
-import { Card, Eyebrow, H1, LoShuGridView, P, Screen, Table, Tile } from '../../components/ui';
+import React, { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { Card, Eyebrow, H1, H2, LoShuGridView, P, Screen, Tile } from '../../components/ui';
 import { NameReportBanner } from '../../components/Banner';
-import { LockIcon } from '../../components/TabIcon';
 import { useStore } from '../../store';
 import { reading } from '../../engine/reading';
-import { chaldeanName } from '../../engine/numerology';
+import { chaldeanName, lifePath, pythagoreanName } from '../../engine/numerology';
 import { C, F } from '../../theme';
 
+const STATUS = { complete: 'Complete', partial: 'Partial', empty: 'Open' } as const;
+
 export default function Chart() {
-  const { s, active } = useStore();
+  const { active } = useStore();
+  const [lineId, setLineId] = useState<string | null>('thinking');
   if (!active) return null;
   const r = reading(active, new Date());
-  const paid = s.paidProfiles.includes(active.id);
-  const nm = paid ? chaldeanName(active.name) : null;
+  const ch = chaldeanName(active.name);
+  const west = pythagoreanName(active.name);
+  const path = lifePath(active.day, active.month, active.year);
+  const selected = r.lines.find((l) => l.id === lineId) ?? null;
+  const planes = r.lines.filter((l) => l.kind === 'plane');
+  const arrows = r.lines.filter((l) => l.kind === 'arrow');
   return (
-    <Screen>
-      <Eyebrow>Your chart</Eyebrow><H1>{active.name}</H1>
+    <Screen edges={['top']}>
+      <Eyebrow>Your chart</Eyebrow>
+      <H1>{active.name}</H1>
       <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Tile label="Mulank" value={r.mulank} /><Tile label="Bhagyank" value={r.bhagyank} />
-        {paid ? <Tile label="Namank" value={nm!.value} sub={nm!.compound ? `from ${nm!.compound}` : undefined} />
-          : <Card style={{ flex: 1, padding: 14, alignItems: 'center', justifyContent: 'center' }}><LockIcon /><Text style={{ fontFamily: F.sans, fontSize: 12, color: C.muted, textAlign: 'center' }}>Namank{'\n'}In the Name Report</Text></Card>}
+        <Tile label="Mulank" value={r.mulank} />
+        <Tile label="Bhagyank" value={r.bhagyank} />
+        <Tile label="Life path" value={path} />
       </View>
-      <Card><LoShuGridView counts={r.counts} /><P size={13}>{`Missing: ${r.missing.join(', ') || 'none'}`}</P></Card>
-      <Table head={['Line', 'Theme', 'Status']} widths={[1.1, 1.4, 1.4]} rows={r.lines.map((l) => [l.digits.join(' · '), l.name, l.status === 'complete' ? 'Complete' : l.status === 'empty' ? 'Missing' : 'Partial'])} />
+      <LoShuGridView counts={r.counts} highlight={selected ? [...selected.digits] : []} />
+      {selected ? (
+        <Card>
+          <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 13, lineHeight: 18 }}>{selected.kind === 'plane' ? 'Plane' : 'Arrow'}</Text>
+          <H2>{selected.name}</H2>
+          <P muted={false}>{`${selected.digits.join(' · ')} · ${STATUS[selected.status]}`}</P>
+          <P size={13}>{selected.missing.length ? `Quiet digits: ${selected.missing.join(', ')}` : 'All three digits are present.'}</P>
+        </Card>
+      ) : null}
+      <Text style={{ fontFamily: F.sansSemi, color: C.muted, fontSize: 13, lineHeight: 18 }}>Planes</Text>
+      <View style={{ gap: 8 }}>{planes.map((l) => <LineChip key={l.id} name={l.name} status={STATUS[l.status]} on={l.id === lineId} onPress={() => setLineId(l.id)} />)}</View>
+      <Text style={{ fontFamily: F.sansSemi, color: C.muted, fontSize: 13, lineHeight: 18 }}>Arrows</Text>
+      <View style={{ gap: 8 }}>{arrows.map((l) => <LineChip key={l.id} name={l.name} status={STATUS[l.status]} on={l.id === lineId} onPress={() => setLineId(l.id)} />)}</View>
+      <Card gold>
+        <Eyebrow>Chaldean and Western</Eyebrow>
+        <View style={{ flexDirection: 'row', gap: 12 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 12, lineHeight: 16 }}>Chaldean name</Text>
+            <Text style={{ fontFamily: F.serif, color: C.gold, fontSize: 36, lineHeight: 42 }}>{ch.value}</Text>
+            <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 12, lineHeight: 16 }}>{ch.compound ? `Compound ${ch.compound}` : 'Single digit'}</Text>
+          </View>
+          <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+            <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 12, lineHeight: 16 }}>Western expression</Text>
+            <Text style={{ fontFamily: F.serif, color: C.gold, fontSize: 36, lineHeight: 42 }}>{west.expression}</Text>
+            <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 12, lineHeight: 16 }}>{west.totals.expression > 9 ? `Compound ${west.totals.expression}` : 'Single digit'}</Text>
+          </View>
+        </View>
+        <P muted={false}>{`Soul urge ${west.soulUrge} · Personality ${west.personality}`}</P>
+        <P size={13}>Two traditional letter charts of the same name, beside your Lo Shu birth numbers. Spelling options stay in the Name Report.</P>
+      </Card>
+      <P size={13}>{`Missing digits: ${r.missing.join(', ') || 'none'}`}</P>
       <NameReportBanner />
     </Screen>
+  );
+}
+
+function LineChip({ name, status, on, onPress }: { name: string; status: string; on: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityState={{ selected: on }} onPress={onPress}
+      style={{ minHeight: 52, borderRadius: 16, borderWidth: 1, borderColor: on ? C.gold : C.goldLine, backgroundColor: on ? C.cardElevated : C.card, paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+      <Text style={{ fontFamily: F.sansMed, color: C.text, fontSize: 15, lineHeight: 20, flex: 1 }}>{name}</Text>
+      <Text style={{ fontFamily: F.sansSemi, color: on ? C.gold : C.muted, fontSize: 13, lineHeight: 18 }}>{status}</Text>
+    </Pressable>
   );
 }

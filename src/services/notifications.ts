@@ -1,10 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
-import { plan, type NudgeContext } from '../engine/nudges.ts';
-import { todayNumber, daysIndex } from '../engine/cycles.ts';
-import { DAY_GOOD, luckyColourShort } from '../content/en.ts';
-import { reading } from '../engine/reading.ts';
+import { buildReminderPlan } from './reminders.ts';
 import type { State, Profile } from '../store';
 
 Notifications.setNotificationHandler({
@@ -15,7 +12,7 @@ const CHANNEL = 'daily';
 
 export async function ensureChannel() {
   if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Daily numbers and tips', importance: AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Numerology reminders', importance: AndroidImportance.DEFAULT });
   }
 }
 export async function requestPermission(): Promise<boolean> {
@@ -26,10 +23,7 @@ export async function requestPermission(): Promise<boolean> {
   return r.granted || r.ios?.status === IosAuthorizationStatus.AUTHORIZED;
 }
 
-const parseTime = (hhmm: string) => { const [h, m] = hhmm.split(':').map((x) => parseInt(x, 10)); return { h: isFinite(h) ? h : 8, m: isFinite(m) ? m : 0 }; };
-const at = (base: Date, addDays: number, h: number, m: number) => { const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + addDays, h, m, 0, 0); return d; };
-
-/** Rolling schedule. iOS keeps at most 64 pending local notifications, so we schedule 14 days and refresh on every app open. */
+/** Rolling local schedule. iOS keeps at most 64 pending notifications, so the plan stays under that and refreshes on open. */
 let scheduleTail: Promise<void> = Promise.resolve();
 let revision = 0;
 export function reschedule(s: State, p: Profile | null, now = new Date()): Promise<number> {
@@ -52,40 +46,22 @@ export function cancelAllReminders(): Promise<void> {
   return run;
 }
 async function schedule(s: State, p: Profile | null, now: Date, current: () => boolean): Promise<number> {
-  if (!p) return 0;
-  const { h, m } = parseTime(s.notif.time);
-  const DAYS = 14;
+  const notes = buildReminderPlan({
+    now,
+    profile: p,
+    prefs: s.notif,
+    tipsAllowed: s.ent.reportBuyer === false && s.paidProfiles.length === 0,
+    nudge: { startDay: s.startDay, lastOpenDay: s.lastOpenDay },
+  });
   let n = 0;
-  const first = at(now, 0, h, m) > now ? 0 : 1;
   const trigger = (date: Date) => ({ type: Notifications.SchedulableTriggerInputTypes.DATE, date, channelId: CHANNEL } as const);
-
-  if (s.notif.daily) {
-    for (let i = first; i < first + DAYS; i++) {
-      if (!current()) return n;
-      const date = at(now, i, h, m);
-      const t = todayNumber(p.day, p.month, date);
-      const good = DAY_GOOD[t.day].good;
-      await Notifications.scheduleNotificationAsync({ content: { title: `Today is a ${t.day} day`, body: `Good for: ${good}.` }, trigger: trigger(date) });
-      n++;
-    }
-  }
-  if (s.notif.tips === 'yes' && s.ent.reportBuyer === false && !s.paidProfiles.length) {
-    const ctx = (date: Date): NudgeContext => {
-      const t = todayNumber(p.day, p.month, date);
-      const next = todayNumber(p.day, p.month, at(date, 31, 12, 0));
-      const r = reading(p, date);
-      return { firstName: p.name.split(' ')[0] || 'there', personalDay: t.day, nextMonthNumber: next.month, missing: r.missing, luckyColour: luckyColourShort(r.mulank) };
-    };
-    const today = daysIndex(now);
-    const nudges = plan({ optedIn: true, purchased: false, startDay: s.startDay || today, lastOpenDay: s.lastOpenDay || today }, today + first, DAYS, ctx(now));
-    for (const nd of nudges) {
-      if (!current()) return n;
-      const date = at(now, nd.day - today, (h + 4) % 24, m);
-      if (date <= now) continue;
-      const c = ctx(date);
-      await Notifications.scheduleNotificationAsync({ content: { title: nd.title, body: nd.body, data: { screen: 'name-report', angle: nd.angle, firstName: c.firstName } }, trigger: trigger(date) });
-      n++;
-    }
+  for (const note of notes) {
+    if (!current()) return n;
+    await Notifications.scheduleNotificationAsync({
+      content: { title: note.title, body: note.body, data: note.data },
+      trigger: trigger(note.date),
+    });
+    n++;
   }
   return n;
 }

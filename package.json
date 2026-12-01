@@ -10,6 +10,7 @@
     "expo": "~58.0.25",
     "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",
+    "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
     "expo-notifications": "~58.1.9",
@@ -40,7 +41,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --experimental-strip-types --test tests/numerology.test.ts tests/nudges.test.ts tests/logic.test.ts tests/i18n.test.ts tests/reading.test.ts tests/fullReport.test.ts tests/nameMatch.test.ts tests/dense.test.ts tests/delivery.test.ts",
+    "test": "node --experimental-strip-types --test tests/numerology.test.ts tests/nudges.test.ts tests/logic.test.ts tests/i18n.test.ts tests/reading.test.ts tests/fullReport.test.ts tests/nameMatch.test.ts tests/dense.test.ts tests/delivery.test.ts tests/reminders.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },

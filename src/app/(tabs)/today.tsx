@@ -1,7 +1,7 @@
 import React from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Button, Card, Eyebrow, H1, P, Screen, Tile } from '../../components/ui';
+import { Button, Card, Eyebrow, H1, LoShuGridView, P, Screen, Tile } from '../../components/ui';
 import { NameReportBanner } from '../../components/Banner';
 import { useStore } from '../../store';
 import { reading } from '../../engine/reading';
@@ -10,20 +10,47 @@ import { t } from '../../i18n';
 import { C, F } from '../../theme';
 
 export default function Today() {
-  const router = useRouter(); const { s, active } = useStore();
+  const router = useRouter(); const { s, set, active } = useStore();
   if (!active) return null;
   const now = new Date(); const r = reading(active, now); const dg = DAY_GOOD[r.today.day];
+  const theme = YEAR_THEME[r.personalYear];
   return (
-    <Screen>
-      <Eyebrow>{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</Eyebrow>
-      <H1>{`Today is a ${r.today.day} day`}</H1>
+    <Screen edges={['top']}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <Eyebrow>{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</Eyebrow>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/profiles')}><Text style={{ fontFamily: F.sansMed, color: C.goldSoft, fontSize: 14, lineHeight: 18 }}>Profiles</Text></Pressable>
+      </View>
+      <H1>{`Your Day Today · ${r.today.day}`}</H1>
+      <P muted={false}>{`${active.name.split(' ')[0]}, this is a Personal Day ${r.today.day}. A prompt for how you spend the day, not a prediction.`}</P>
+      {s.profiles.length > 1 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {s.profiles.map((p) => {
+            const on = p.id === active.id;
+            return (
+              <Pressable key={p.id} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => set({ activeId: p.id })}
+                style={{ minHeight: 40, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1, borderColor: on ? C.gold : C.border, backgroundColor: on ? C.gold : C.card }}>
+                <Text style={{ fontFamily: F.sansMed, color: on ? C.ink : C.text, fontSize: 14, lineHeight: 18 }}>{p.name.split(' ')[0]}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Tile label="Day" value={r.today.day} /><Tile label="Month" value={r.today.month} /><Tile label="Year" value={r.today.year} />
       </View>
-      <Card><Text style={{ fontFamily: F.sansSemi, color: C.text }}>Good for</Text><P>{dg.good}</P>
-        <Text style={{ fontFamily: F.sansSemi, color: C.text }}>Go easy on</Text><P>{dg.easy}</P>
-        <Text style={{ fontFamily: F.sansSemi, color: C.text }}>Lucky colour</Text><P>{LUCKY[r.mulank].colours}</P></Card>
-      <Card><Text style={{ fontFamily: F.sansSemi, color: C.text }}>{`This year: ${YEAR_THEME[r.personalYear].name}`}</Text><P>{YEAR_THEME[r.personalYear].focus}</P></Card>
+      <LoShuGridView counts={r.counts} />
+      <Card>
+        <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16, lineHeight: 22 }}>Good for</Text>
+        <P>{dg.good}</P>
+        <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16, lineHeight: 22 }}>Go easy on</Text>
+        <P>{dg.easy}</P>
+        <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16, lineHeight: 22 }}>Lucky colour</Text>
+        <P>{LUCKY[r.today.day].colours}</P>
+      </Card>
+      <Card gold>
+        <Text style={{ fontFamily: F.serif, color: C.text, fontSize: 22, lineHeight: 28 }}>{`This year · ${theme.name}`}</Text>
+        <P muted={false}>{theme.focus}</P>
+      </Card>
       <NameReportBanner />
       <Button kind="ghost" title="Open my Future Report" onPress={() => router.push('/future-report')} />
       <Button kind="ghost" title="Settings" onPress={() => router.push('/settings')} />

@@ -7,9 +7,10 @@ import { newUsage } from '../logic/entitlements.ts';
 import { createSaveQueue } from '../logic/persistence';
 import { C, F } from '../theme';
 import { CONFIG } from '../config';
+import { DEFAULT_REMINDERS, normalizeNotif, type ReminderPrefs } from '../services/reminders';
 
 export type Profile = { id: string; name: string; day: number; month: number; year: number };
-export type Notif = { daily: boolean; tips: 'unset' | 'yes' | 'no'; time: string };
+export type Notif = ReminderPrefs;
 export type State = {
   loaded: boolean; onboarded: boolean; language: string; focus: string[];
   /** Onboarding answers (goal, experience, name plan). Optional so old saved state still loads. */
@@ -30,7 +31,7 @@ const KEY = 'ank.state.v1';
 const initial: State = {
   loaded: false, onboarded: false, language: 'en', focus: [], profiles: [], activeId: null,
   usage: newUsage(), ent: { reportBuyer: false, pro: false }, paidProfiles: [], unusedReports: 0,
-  notif: { daily: false, tips: 'unset', time: '08:00' }, startDay: 0, lastOpenDay: 0, email: '', pendingOrders: [],
+  notif: DEFAULT_REMINDERS, startDay: 0, lastOpenDay: 0, email: '', pendingOrders: [],
 };
 type Ctx = { s: State; set: (p: Partial<State> | ((s: State) => Partial<State>)) => Promise<boolean>; active: Profile | null };
 const StoreCtx = createContext<Ctx | null>(null);
@@ -41,7 +42,7 @@ function decode(raw: string | null): State {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !Array.isArray(saved.profiles)) throw new Error('Invalid saved history');
   if (!saved.profiles.every((p: Profile) => p && typeof p.id === 'string' && typeof p.name === 'string' && Number.isInteger(p.day) && Number.isInteger(p.month) && Number.isInteger(p.year))) throw new Error('Invalid saved profile');
   if (saved.pendingOrders !== undefined && (!Array.isArray(saved.pendingOrders) || !saved.pendingOrders.every((o: Order) => o && typeof o.id === 'string' && typeof o.email === 'string' && typeof o.appUserId === 'string' && o.profile && typeof o.profile.id === 'string' && typeof o.profile.name === 'string' && Number.isFinite(o.createdAt)))) throw new Error('Invalid orders');
-  return { ...initial, ...saved, loaded: true, ent: { ...initial.ent, ...saved.ent }, notif: { ...initial.notif, ...saved.notif } };
+  return { ...initial, ...saved, loaded: true, ent: { ...initial.ent, ...saved.ent }, notif: normalizeNotif(saved.notif && typeof saved.notif === 'object' ? saved.notif : undefined) };
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {

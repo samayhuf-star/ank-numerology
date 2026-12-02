@@ -59,7 +59,7 @@ function Boot() {
     set((cur) => ({ lastOpenDay: today, startDay: cur.startDay || today }));
     if (initPurchases() && (auth.billingReady || !s.accountId)) refreshEntitlements().then(async (e) => {
       if (!e) return;
-      set((cur) => ({ ent: { pro: e.pro, reportBuyer: e.reportBuyer || cur.ent.reportBuyer } }));
+      set((cur) => ({ ent: { pro: e.pro, lifetime: e.lifetime, reportBuyer: e.reportBuyer || cur.ent.reportBuyer } }));
       // Reinstall / new phone: the store says they bought a report but this device has no paid profiles, so rebuild them from the server ledger.
       if (auth.billingReady && e.reportBuyer && s.paidProfiles.length === 0) {
         const rep = await restoreReports({ profiles: s.profiles, paidProfiles: s.paidProfiles, ent: { pro: e.pro, reportBuyer: true } });

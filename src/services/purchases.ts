@@ -45,7 +45,9 @@ export function disconnectPurchaseAccount() {
 }
 
 export function entitlementsFrom(info: CustomerInfo) {
-  return { pro: !!info.entitlements.active[ENT_PRO], reportBuyer: !!info.entitlements.active[ENT_BUYER] };
+  const pro = info.entitlements.active[ENT_PRO];
+  const lifetime = !!pro && (pro.expirationDate == null || /life/i.test(pro.productIdentifier ?? ''));
+  return { pro: !!pro, reportBuyer: !!info.entitlements.active[ENT_BUYER], lifetime };
 }
 
 export async function refreshEntitlements() {

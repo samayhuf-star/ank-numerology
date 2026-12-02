@@ -10,7 +10,7 @@ import { buyPlan, proPlans, purchasesReady, refreshEntitlements, restore, showPr
 import { CONFIG } from '../config';
 import { C, F } from '../theme';
 import {
-  BENEFITS, defaultPlan, headlineFor, offersFromStore, planCta, type PlanKey, type PlanOffer, type StorePlan,
+  BENEFITS, defaultPlan, headlineFor, offersForVariant, offersFromStore, PAYWALL_CLOSE_DELAY_MS, planCta, type PlanKey, type PlanOffer, type StorePlan,
 } from '../logic/paywall';
 
 function Badge({ children }: { children: string }) {
@@ -36,10 +36,19 @@ function storePlans(plans: ProPlan[]): StorePlan[] {
 export default function Paywall() {
   const router = useRouter(); const { s, set } = useStore();
   const auth = useAuth();
-  const params = useLocalSearchParams<{ reason?: string | string[] }>();
-  const reason = Array.isArray(params.reason) ? params.reason[0] : params.reason;
-  const copy = headlineFor(reason);
-  const [step, setStep] = useState<'benefits' | 'pricing'>('benefits');
+  const params = useLocalSearchParams<{ reason?: string | string[]; plan?: string | string[]; next?: string | string[] }>();
+  const one = (v?: string | string[]) => (Array.isArray(v) ? v[0] : v);
+  const reason = one(params.reason);
+  const variant = one(params.plan) === 'lifetime' ? 'lifetime' : 'main';
+  // After onboarding the paywall leads into the free reading; elsewhere it returns to where it was opened.
+  const toResult = one(params.next) === 'result';
+  const copy = variant === 'lifetime'
+    ? { title: 'Ank Pro for life', body: 'Pay once and stop renewing. After upgrading, cancel your current plan in your App Store subscription settings.' }
+    : headlineFor(reason);
+  const [step, setStep] = useState<'benefits' | 'pricing'>(variant === 'lifetime' ? 'pricing' : 'benefits');
+  const [canClose, setCanClose] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setCanClose(true), PAYWALL_CLOSE_DELAY_MS); return () => clearTimeout(t); }, []);
+  const leave = () => { if (toResult) router.replace('/result'); else router.back(); };
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [catalog, setCatalog] = useState<ProPlan[]>([]);
@@ -50,26 +59,26 @@ export default function Paywall() {
     let on = true;
     proPlans().then((p) => {
       if (!on) return;
-      const next = offersFromStore(storePlans(p));
+      const next = offersForVariant(offersFromStore(storePlans(p)), variant);
       setCatalog(p);
       setOffers(next);
       setPick(defaultPlan(next));
     }).finally(() => { if (on) setReady(true); });
     return () => { on = false; };
-  }, []);
+  }, [variant]);
   const chosen = offers.find((p) => p.key === pick) ?? offers[0];
   const chosenPkg = catalog.find((p) => p.key === chosen?.key);
   async function buy() {
     if (!chosenPkg || inFlight.current) return;
     inFlight.current = true; setBusy(true); setMsg('');
-    try { const r = await buyPlan(chosenPkg.pkg); if (r.ok) { const e = await apply(); if (e?.pro) router.back(); } else if (!r.cancelled) setMsg(r.message ?? 'Purchase failed'); }
+    try { const r = await buyPlan(chosenPkg.pkg); if (r.ok) { const e = await apply(); if (e?.pro) leave(); } else if (!r.cancelled) setMsg(r.message ?? 'Purchase failed'); }
     finally { inFlight.current = false; setBusy(false); }
   }
-  async function apply() { const e = await refreshEntitlements(); if (e) set((c) => ({ ent: { pro: e.pro, reportBuyer: e.reportBuyer || c.ent.reportBuyer } })); return e; }
+  async function apply() { const e = await refreshEntitlements(); if (e) set((c) => ({ ent: { pro: e.pro, lifetime: e.lifetime, reportBuyer: e.reportBuyer || c.ent.reportBuyer } })); return e; }
   async function openStore() {
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setMsg('');
-    try { if (!purchasesReady()) { setMsg('Purchases are not set up in this build yet.'); return; } await showProPaywall(); const e = await apply(); if (e?.pro) router.back(); }
+    try { if (!purchasesReady()) { setMsg('Purchases are not set up in this build yet.'); return; } await showProPaywall(); const e = await apply(); if (e?.pro) leave(); }
     catch (e: unknown) { setMsg(e instanceof Error ? e.message : 'Something went wrong. Please try again.'); } finally { inFlight.current = false; setBusy(false); }
   }
   async function doRestore() {
@@ -79,7 +88,7 @@ export default function Paywall() {
     inFlight.current = true; setBusy(true); setMsg('');
     try {
       const e = await restore();
-      if (e) set((c) => ({ ent: { pro: e.pro, reportBuyer: e.reportBuyer || c.ent.reportBuyer } }));
+      if (e) set((c) => ({ ent: { pro: e.pro, lifetime: e.lifetime, reportBuyer: e.reportBuyer || c.ent.reportBuyer } }));
       const rep = await restoreReports(s);
       if (rep) { const { restoredCount, ...patch } = rep; set(patch); }
       const found = !!(e?.pro || e?.reportBuyer || rep?.restoredCount || rep?.unusedReports);
@@ -88,17 +97,16 @@ export default function Paywall() {
     } catch { setMsg('Could not restore. Please try again.'); } finally { inFlight.current = false; setBusy(false); }
   }
   const cta = planCta(chosen, ready);
-  const close = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()} hitSlop={8}>
-      <Text style={{ fontFamily: F.sansMed, color: C.muted, fontSize: 15, lineHeight: 20 }}>Close</Text>
+  const close = canClose ? (
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={leave} hitSlop={14}>
+      <Text style={{ fontFamily: F.sansMed, color: C.muted, fontSize: 18, lineHeight: 22 }}>✕</Text>
     </Pressable>
-  );
+  ) : <View style={{ width: 18 }} />;
 
   if (step === 'benefits') return (
     <Screen footer={
       <View style={{ gap: 10 }}>
         <Button title="Continue" onPress={() => setStep('pricing')} />
-        <Button kind="ghost" title="Not now" onPress={() => router.back()} />
       </View>
     }>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -137,8 +145,8 @@ export default function Paywall() {
         {close}
       </View>
       <Eyebrow>Ank Pro</Eyebrow>
-      <H1>Choose a plan</H1>
-      <P>Prices and any free trial come from the App Store for your region. Yearly is selected.</P>
+      <H1>{variant === 'lifetime' ? copy.title : 'Choose a plan'}</H1>
+      <P>{variant === 'lifetime' ? 'One payment. No renewal.' : 'Prices and any free trial come from the App Store for your region. Yearly is selected.'}</P>
       {msg ? <Text accessibilityRole="alert" style={{ color: C.muted, fontFamily: F.sans, lineHeight: 20 }}>{msg}</Text> : null}
       {!ready ? <ActivityIndicator color={C.gold} /> : offers.map((p) => {
         const on = p.key === pick;

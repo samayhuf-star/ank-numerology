@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BENEFITS, FALLBACK_AMOUNTS, defaultPlan, fallbackOffers, headlineFor, offersFromStore, paywallStepAfter, planCta, proFeatureRoute, savingsLabel, shouldPresentAha, trialFromIntro,
+  BENEFITS, FALLBACK_AMOUNTS, PAYWALL_CLOSE_DELAY_MS, canOfferLifetime, offersForVariant, defaultPlan, fallbackOffers, headlineFor, offersFromStore, paywallStepAfter, planCta, proFeatureRoute, savingsLabel, shouldPresentAha, trialFromIntro,
 } from '../src/logic/paywall.ts';
 
 const access = { pro: false, reportForProfile: false, profileCount: 1 };
@@ -74,4 +74,15 @@ test('the first grid offers Ank Pro once, and locked features route to a reason'
   assert.equal(proFeatureRoute('best-days', { ...access, pro: true }), null);
   assert.match(headlineFor('aha').title, /grid/i);
   assert.doesNotMatch(JSON.stringify(BENEFITS) + headlineFor('days').body, /artificial intelligence|\bAI\b|diagnos|medical advice/i);
+});
+
+test('main paywall drops Lifetime; Lifetime is a Settings upgrade for subscribers only', () => {
+  const all = fallbackOffers();
+  assert.deepEqual(offersForVariant(all, 'main').map((o) => o.key), ['annual', 'weekly', 'monthly']);
+  assert.deepEqual(offersForVariant(all, 'lifetime').map((o) => o.key), ['lifetime']);
+  assert.equal(canOfferLifetime({ pro: true }), true);
+  assert.equal(canOfferLifetime({ pro: true, lifetime: true }), false);
+  assert.equal(canOfferLifetime({ pro: false }), false);
+  assert.equal(PAYWALL_CLOSE_DELAY_MS, 3000);
+  assert.match(headlineFor('intro').title, /reading/);
 });

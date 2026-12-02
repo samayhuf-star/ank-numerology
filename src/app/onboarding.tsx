@@ -53,8 +53,10 @@ export default function Onboarding() {
       profiles: [{ id, name: name.trim(), day, month, year }], activeId: id, usage,
       notif: { daily: reminders, practice: reminders, weekly: reminders, yearNote: reminders, tips: 'no', time: '08:00' },
       startDay: today, lastOpenDay: today,
+      paywallSeen: true,
     });
-    router.replace('/result');
+    // Paywall right after onboarding (closable after 3 seconds), then the free reading.
+    router.replace(s.ent.pro ? '/result' : '/paywall?reason=intro&next=result');
   }
 
   const dots = (

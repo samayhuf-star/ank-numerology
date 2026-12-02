@@ -25,8 +25,10 @@ export default function Today() {
         <Eyebrow>{now.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</Eyebrow>
         <Pressable accessibilityRole="button" onPress={() => router.push('/profiles')}><Text style={{ fontFamily: F.sansMed, color: C.goldSoft, fontSize: 14, lineHeight: 18 }}>Profiles</Text></Pressable>
       </View>
-      <H1>{`Your Day Today · ${r.today.day}`}</H1>
-      <P muted={false}>{`${active.name.split(' ')[0]}, this is a Personal Day ${r.today.day}. A prompt for how you spend the day, not a prediction.`}</P>
+      <Card gold>
+        <H1>{`Your Day Today · ${r.today.day}`}</H1>
+        <P muted={false}>{`${active.name.split(' ')[0]}, this is a Personal Day ${r.today.day}. A prompt for how you spend the day, not a prediction.`}</P>
+      </Card>
       {s.profiles.length > 1 ? (
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {s.profiles.map((p) => {

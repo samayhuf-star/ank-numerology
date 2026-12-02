@@ -4,11 +4,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { LAYOUT } from '../engine/loshu';
 import { C, F } from '../theme';
 
-export function LoShuGridView({ counts, size, highlight = [], showLegend }: {
+export function LoShuGridView({ counts, size, highlight = [], showLegend, aura = false }: {
   counts: Record<number, number>;
   size?: number;
   highlight?: number[];
   showLegend?: boolean;
+  /** Welcome hero: a gold and indigo glow around the grid. */
+  aura?: boolean;
 }) {
   const compact = size !== undefined && size < 56;
   const legend = showLegend ?? !compact;
@@ -16,7 +18,7 @@ export function LoShuGridView({ counts, size, highlight = [], showLegend }: {
   const repeated = present.filter((d) => (counts[d] ?? 0) > 1);
   const missing = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => !(counts[d] ?? 0));
   const highlighted = new Set(highlight);
-  return (
+  const body = (
     <View style={{ gap: compact ? 8 : 12 }} accessible accessibilityLabel={`Lo Shu grid. Present: ${present.join(', ') || 'none'}. Repeated: ${repeated.map((d) => `${d} times ${counts[d]}`).join(', ') || 'none'}. Missing: ${missing.join(', ') || 'none'}.`}>
       <LinearGradient colors={['rgba(243,201,120,0.85)', 'rgba(90,98,170,0.55)'] as const} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: compact ? 16 : 28, padding: 1 }}>
         <View style={{ backgroundColor: C.card, borderRadius: compact ? 15 : 27, padding: compact ? 8 : 14, gap: compact ? 6 : 10 }}>
@@ -50,6 +52,15 @@ export function LoShuGridView({ counts, size, highlight = [], showLegend }: {
       ) : null}
     </View>
   );
+  if (!aura) return body;
+  return (
+    <View style={s.aura}>
+      <View pointerEvents="none" style={s.auraGold} />
+      <View pointerEvents="none" style={s.auraIndigo} />
+      <LinearGradient pointerEvents="none" colors={['rgba(243,201,120,0.34)', 'rgba(14,16,36,0.05)', 'rgba(88,98,190,0.42)'] as const} start={{ x: 0.1, y: 0 }} end={{ x: 0.9, y: 1 }} style={s.auraWash} />
+      {body}
+    </View>
+  );
 }
 
 function Legend({ swatch, label, mark, ring }: { swatch: string; label: string; mark?: string; ring?: boolean }) {
@@ -72,4 +83,8 @@ const s = StyleSheet.create({
   badge: { position: 'absolute', top: 6, right: 6, minWidth: 22, height: 18, paddingHorizontal: 4, borderRadius: 9, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' },
   badgeCompact: { top: 2, right: 2, minWidth: 16, height: 14 },
   badgeText: { fontFamily: F.sansSemi, fontSize: 10, color: C.goldSoft },
+  aura: { borderRadius: 36, padding: 14, overflow: 'visible' },
+  auraGold: { position: 'absolute', top: 0, left: 8, right: 8, bottom: 0, borderRadius: 36, backgroundColor: 'rgba(232,185,96,0.16)', boxShadow: '0 0 36px rgba(232,185,96,0.55)' },
+  auraIndigo: { position: 'absolute', top: 18, left: 0, right: 0, bottom: 6, borderRadius: 40, backgroundColor: 'rgba(70,78,160,0.28)', boxShadow: '0 0 42px rgba(120,130,220,0.5)' },
+  auraWash: { position: 'absolute', top: 4, left: 4, right: 4, bottom: 4, borderRadius: 32 },
 });

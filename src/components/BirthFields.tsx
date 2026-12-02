@@ -1,13 +1,15 @@
 import React from 'react';
 import { useWindowDimensions, View } from 'react-native';
-import { Picker } from './ui';
+import { Glass, Picker } from './ui';
 
-export function BirthFields({ d, m, y, setD, setM, setY, lang, errors, labels }: {
+export function BirthFields({ d, m, y, setD, setM, setY, lang, errors, labels, glass = false }: {
   d: string; m: string; y: string;
   setD: (v: string) => void; setM: (v: string) => void; setY: (v: string) => void;
   lang: string;
   errors?: { day?: string; month?: string; year?: string };
   labels: { day: string; month: string; year: string };
+  /** Frosted card. Used on the birth-details onboarding step. */
+  glass?: boolean;
 }) {
   const { width } = useWindowDimensions();
   const stack = width < 390;
@@ -22,6 +24,7 @@ export function BirthFields({ d, m, y, setD, setM, setY, lang, errors, labels }:
       <Picker label={labels.year} value={y} options={Array.from({ length: new Date().getFullYear() - 1899 }, (_, i) => String(new Date().getFullYear() - i))} onChange={setY} error={errors?.year} />
     </>
   );
-  if (stack) return <View style={{ gap: 10 }}>{fields}</View>;
-  return <View style={{ flexDirection: 'row', gap: 10 }}>{fields}</View>;
+  const row = stack ? <View style={{ gap: 10 }}>{fields}</View> : <View style={{ flexDirection: 'row', gap: 10 }}>{fields}</View>;
+  if (!glass) return row;
+  return <Glass alert={!!(errors?.day || errors?.month || errors?.year)}>{row}</Glass>;
 }

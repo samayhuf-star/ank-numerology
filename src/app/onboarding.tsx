@@ -3,7 +3,7 @@ import { Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Localization from 'expo-localization';
 import { BirthFields } from '../components/BirthFields';
-import { Button, Card, Chip, Field, H1, LoShuGridView, P, Screen } from '../components/ui';
+import { Button, Card, Chip, Field, Glass, H1, LoShuGridView, P, Screen } from '../components/ui';
 import { useStore } from '../store';
 import { t, coverage, fromLocale } from '../i18n';
 import { LANGUAGES } from '../i18n/languages';
@@ -68,7 +68,7 @@ export default function Onboarding() {
       <Text style={{ fontFamily: F.serif, fontSize: 13, lineHeight: 18, color: C.gold, letterSpacing: 1.2 }}>ANK</Text>
       <H1>{L('welcome.title')}</H1>
       <P>{L('welcome.body')}</P>
-      <LoShuGridView counts={DEMO} />
+      <LoShuGridView counts={DEMO} aura />
       <Card>
         <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16, lineHeight: 22 }}>{L('lang.title')}</Text>
         <P size={13}>{L('lang.body')}</P>
@@ -83,12 +83,23 @@ export default function Onboarding() {
     <Screen footer={<><View>{dots}</View><Button title={L('continue')} onPress={() => { if (nameOk && dateOk) { setTried(false); setStep(2); } else setTried(true); }} /><Button kind="ghost" title="Back" onPress={() => setStep(0)} /></>}>
       <H1>{L('name.title')}</H1>
       <P>{L('name.body')}</P>
-      <Field label={L('name.field')} value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" textContentType="name" returnKeyType="next" />
-      {tried && !nameOk ? <Text accessibilityRole="alert" style={{ color: C.warn, fontFamily: F.sans }}>{L('name.hint')}</Text> : <P size={12}>{L('name.hint')}</P>}
+      <Glass alert={tried && !nameOk}>
+        <Field label={L('name.field')} value={name} onChangeText={setName} autoCapitalize="words" autoComplete="name" textContentType="name" returnKeyType="next" />
+        {tried && !nameOk ? <Text accessibilityRole="alert" style={{ color: C.warn, fontFamily: F.sans }}>{L('name.hint')}</Text> : <P size={12}>{L('name.hint')}</P>}
+      </Glass>
       <H1>{L('dob.title')}</H1>
       <P>{L('dob.body')}</P>
-      <BirthFields d={d} m={m} y={y} setD={setD} setM={setM} setY={setY} lang={lang} errors={dobErr} labels={{ day: L('dob.day'), month: L('dob.month'), year: L('dob.year') }} />
+      <BirthFields glass d={d} m={m} y={y} setD={setD} setM={setM} setY={setY} lang={lang} errors={dobErr} labels={{ day: L('dob.day'), month: L('dob.month'), year: L('dob.year') }} />
       {tried && !dateOk ? <Text accessibilityRole="alert" style={{ color: C.warn, fontFamily: F.sansSemi }}>{L('dob.fix')}</Text> : null}
+      <Glass>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16, lineHeight: 22 }}>{L('alerts.group')}</Text>
+            <P size={13}>{L('alerts.groupBody')}</P>
+          </View>
+          <Switch accessibilityLabel={L('alerts.group')} value={reminders} onValueChange={setReminders} trackColor={{ true: C.gold, false: C.soft }} />
+        </View>
+      </Glass>
     </Screen>
   );
 
@@ -99,36 +110,31 @@ export default function Onboarding() {
     <Screen footer={<><View>{dots}</View><Button title={L('begin')} onPress={finish} /><Button kind="ghost" title="Back" onPress={() => setStep(1)} /></>}>
       <H1>{L('systems.title')}</H1>
       <P>{L('systems.body')}</P>
-      <LoShuGridView counts={grid} />
-      <Card>
-        <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 13, lineHeight: 18 }}>{L('systems.loshu')}</Text>
+      <LoShuGridView counts={grid} aura />
+      <Card gold>
+        <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 12, lineHeight: 16, letterSpacing: 1.2 }}>01 · LO SHU</Text>
+        <Text style={{ fontFamily: F.serif, color: C.text, fontSize: 26, lineHeight: 32 }}>{L('systems.loshu')}</Text>
         <P muted={false}>{L('systems.loshuBody')}</P>
         <P muted={false}>{t(lang, 'preview.body', { birth: mulank(day), destiny: bhagyank(day, month, year) })}</P>
       </Card>
       <Card>
-        <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 13, lineHeight: 18 }}>{L('systems.chaldean')}</Text>
+        <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 12, lineHeight: 16, letterSpacing: 1.2 }}>02 · CHALDEAN</Text>
+        <Text style={{ fontFamily: F.serif, color: C.text, fontSize: 26, lineHeight: 32 }}>{L('systems.chaldean')}</Text>
         <P muted={false}>{L('systems.chaldeanBody')}</P>
-        <Text style={{ fontFamily: F.serif, fontSize: 28, lineHeight: 34, color: C.gold }}>{ch.value}</Text>
+        <Text style={{ fontFamily: F.serif, fontSize: 40, lineHeight: 48, color: C.gold }}>{ch.value}</Text>
       </Card>
       <Card>
-        <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 13, lineHeight: 18 }}>{L('systems.western')}</Text>
+        <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 12, lineHeight: 16, letterSpacing: 1.2 }}>03 · WESTERN</Text>
+        <Text style={{ fontFamily: F.serif, color: C.text, fontSize: 26, lineHeight: 32 }}>{L('systems.western')}</Text>
         <P muted={false}>{L('systems.westernBody')}</P>
-        <P muted={false}>{`Expression ${west.expression} · Soul urge ${west.soulUrge} · Life path ${lifePath(day, month, year)}`}</P>
+        <Text style={{ fontFamily: F.serif, fontSize: 40, lineHeight: 48, color: C.gold }}>{west.expression}</Text>
+        <P muted={false}>{`Soul urge ${west.soulUrge} · Life path ${lifePath(day, month, year)}`}</P>
       </Card>
       <Card>
         <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16, lineHeight: 22 }}>{L('q.goal.title')}</Text>
         <P size={13}>{L('q.goal.body')}</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {GOALS.map((id) => <Chip key={id} label={L(`q.goal.${id}`)} on={goal === id} onPress={() => setGoal(goal === id ? '' : id)} />)}
-        </View>
-      </Card>
-      <Card>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16, lineHeight: 22 }}>{L('alerts.group')}</Text>
-            <P size={13}>{L('alerts.groupBody')}</P>
-          </View>
-          <Switch accessibilityLabel={L('alerts.group')} value={reminders} onValueChange={setReminders} trackColor={{ true: C.gold, false: C.soft }} />
         </View>
       </Card>
       <P size={12}>{L('disclaimer')}</P>

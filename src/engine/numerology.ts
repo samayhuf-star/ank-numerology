@@ -23,6 +23,9 @@ export const PYTHAGOREAN: Record<string, number> = {};
 const letters = (name: string) =>
   name.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
 
+/** Letters A–Z used by both name charts, accents and punctuation removed. */
+export const letterChars = (name: string): string[] => [...letters(name)];
+
 export function mulank(day: number): number { return reduce(day); }
 
 export function bhagyank(day: number, month: number, year: number): number {

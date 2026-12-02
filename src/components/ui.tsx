@@ -34,6 +34,10 @@ export const P = ({ children, muted = true, size = 15 }: { children: React.React
   <Text style={{ fontFamily: F.sans, fontSize: size, lineHeight: Math.round(size * 1.5), color: muted ? C.muted : C.text }}>{children}</Text>;
 export const Card = ({ children, style, gold }: { children: React.ReactNode; style?: ViewStyle; gold?: boolean }) =>
   <View style={[s.card, gold && s.cardGold, style]}>{children}</View>;
+/** Frosted indigo surface with a gold hairline. `alert` marks a failed validation. */
+export function Glass({ children, alert = false, style }: { children: React.ReactNode; alert?: boolean; style?: ViewStyle }) {
+  return <View style={[s.glass, alert && { borderColor: C.warn }, style]}>{children}</View>;
+}
 export function Button({ title, onPress, kind = 'primary', disabled }: { title: string; onPress: () => void; kind?: 'primary' | 'ghost'; disabled?: boolean }) {
   const primary = kind === 'primary';
   const label = <Text style={{ fontFamily: primary ? F.sansSemi : F.sansMed, fontSize: primary ? 17 : 15, lineHeight: primary ? 22 : 20, color: primary ? C.ink : C.goldSoft, textAlign: 'center' }}>{title}</Text>;
@@ -120,6 +124,7 @@ const s = StyleSheet.create({
   eyebrow: { fontFamily: F.sansSemi, fontSize: 12, lineHeight: 16, color: C.gold, letterSpacing: 1.4 },
   card: { backgroundColor: C.card, borderColor: C.goldLine, borderWidth: 1, borderRadius: 22, padding: 16, gap: 8 },
   cardGold: { backgroundColor: C.cardElevated, borderColor: C.gold, borderWidth: 1.5 },
+  glass: { backgroundColor: 'rgba(26, 29, 58, 0.62)', borderWidth: 1, borderColor: 'rgba(232, 185, 96, 0.42)', borderRadius: 22, padding: 16, gap: 12 },
   btn: { width: '100%', borderRadius: 16, overflow: 'hidden' },
   btnFill: { minHeight: 56, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 14 },
   ghost: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 16, borderWidth: 1, borderColor: C.goldLine, backgroundColor: 'transparent' },

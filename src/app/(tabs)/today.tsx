@@ -6,14 +6,19 @@ import { NameReportBanner } from '../../components/Banner';
 import { useStore } from '../../store';
 import { reading } from '../../engine/reading';
 import { DAY_GOOD, LUCKY, YEAR_THEME } from '../../content/en';
+import { DAY_START } from '../../content/deep';
+import { monthDays } from '../../engine/chart';
 import { t } from '../../i18n';
 import { C, F } from '../../theme';
+import { proFeatureRoute } from '../../logic/paywall';
 
 export default function Today() {
   const router = useRouter(); const { s, set, active } = useStore();
   if (!active) return null;
   const now = new Date(); const r = reading(active, now); const dg = DAY_GOOD[r.today.day];
   const theme = YEAR_THEME[r.personalYear];
+  const daysGate = proFeatureRoute('best-days', { pro: s.ent.pro, reportForProfile: s.paidProfiles.includes(active.id), profileCount: s.profiles.length });
+  const best = monthDays(active, now.getFullYear(), now.getMonth() + 1).cells.filter((c) => DAY_START.includes(c.pd));
   return (
     <Screen edges={['top']}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -51,6 +56,20 @@ export default function Today() {
         <Text style={{ fontFamily: F.serif, color: C.text, fontSize: 22, lineHeight: 28 }}>{`This year · ${theme.name}`}</Text>
         <P muted={false}>{theme.focus}</P>
       </Card>
+      {daysGate ? (
+        <Pressable accessibilityRole="button" accessibilityLabel="Best days" onPress={() => router.push(daysGate as '/paywall')}>
+          <Card>
+            <Text style={{ fontFamily: F.serif, color: C.text, fontSize: 22, lineHeight: 28 }}>Best days</Text>
+            <P>The days this month that suit a start are part of Ank Pro.</P>
+          </Card>
+        </Pressable>
+      ) : (
+        <Card>
+          <Text style={{ fontFamily: F.serif, color: C.text, fontSize: 22, lineHeight: 28 }}>Best days</Text>
+          <P muted={false}>{best.length ? best.map((c) => `${c.date}`).join(' · ') : 'No start-days fall in this month.'}</P>
+          <P size={12}>Personal days 1, 3, 5 and 8. A prompt for timing, not a prediction.</P>
+        </Card>
+      )}
       <NameReportBanner />
       <Button kind="ghost" title="Open my Future Report" onPress={() => router.push('/future-report')} />
       <Button kind="ghost" title="Settings" onPress={() => router.push('/settings')} />

@@ -7,6 +7,7 @@ import { useStore } from '../../store';
 import { reading } from '../../engine/reading';
 import { MONTHS, YEAR_THEME } from '../../content/en';
 import { C, F } from '../../theme';
+import { proFeatureRoute } from '../../logic/paywall';
 
 const r12 = (a: Parameters<typeof reading>[0]) => reading(a, new Date()).months;
 
@@ -14,7 +15,9 @@ export default function Forecast() {
   const router = useRouter();
   const { s, active } = useStore();
   if (!active) return null;
-  const open = canOpenFullReport(s.paidProfiles, active.id);
+  const report = canOpenFullReport(s.paidProfiles, active.id);
+  const open = s.ent.pro || report;
+  const forecastGate = proFeatureRoute('forecast', { pro: s.ent.pro, reportForProfile: report, profileCount: s.profiles.length });
   const shown = open ? r12(active) : r12(active).slice(0, 3);
   const year = reading(active, new Date());
   return (
@@ -38,7 +41,7 @@ export default function Forecast() {
         </View>
       </Card>
       <Table head={['Month', 'No.', 'Theme']} widths={[1.2, 0.5, 1.6]} rows={shown.map((p) => [`${MONTHS[p.month - 1]} ${p.year}`, p.number, YEAR_THEME[p.number].name])} />
-      {!open ? <Card gold><P muted={false}>The other nine months, with what each one means for you, are in your full report.</P><Button title="Unlock the Complete Report" onPress={() => router.push('/name-report')} /></Card> : null}
+      {!open && forecastGate ? <Card gold><P muted={false}>The other nine months are part of Ank Pro.</P><Button title="See all 12 months" onPress={() => router.push(forecastGate as '/paywall')} /></Card> : null}
       <P size={13}>Month numbers follow your Personal Year. They are prompts for reflection, not predictions.</P>
     </Screen>
   );

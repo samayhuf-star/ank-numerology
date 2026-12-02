@@ -7,6 +7,7 @@ import { useStore, type Profile } from '../store';
 import { isValidDate, mulank } from '../engine/numerology';
 import { t } from '../i18n';
 import { C, F } from '../theme';
+import { proFeatureRoute } from '../logic/paywall';
 
 export default function Profiles() {
   const router = useRouter();
@@ -29,6 +30,8 @@ export default function Profiles() {
   } : {};
 
   function beginAdd() {
+    const gate = proFeatureRoute('second-profile', { pro: s.ent.pro, reportForProfile: false, profileCount: s.profiles.length });
+    if (gate) { router.push(gate as '/paywall'); return; }
     setEditing(null); setName(''); setD(''); setM(''); setY(''); setTried(false); setOpenForm(true);
   }
   function beginEdit(p: Profile) {

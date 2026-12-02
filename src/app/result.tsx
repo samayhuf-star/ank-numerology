@@ -8,13 +8,14 @@ import { reading } from '../engine/reading';
 import { buildFreeFlow } from '../engine/freeFlow';
 import { canOpenFullReport } from '../logic/entitlements';
 import { goalLines } from '../logic/goal';
+import { shouldPresentAha } from '../logic/paywall';
 import { C, F } from '../theme';
 
 // The free reading is a short guided flow: one idea per card, the working shown, and a pitch under each card.
 // The last card is the offer. Paid users go straight to their Complete Report.
 export default function Result() {
   const router = useRouter();
-  const { s, active } = useStore();
+  const { s, set, active } = useStore();
   const [i, setI] = useState(0);
   const now = useMemo(() => new Date(), []);
   const price = useReportPrice();
@@ -24,6 +25,14 @@ export default function Result() {
   const last = cards.length; // index of the offer card
   const r = reading(active, now);
   const unlock = () => router.push('/name-report');
+  function goNext() {
+    if (cards[i]?.grid && shouldPresentAha({ pro: s.ent.pro, seen: s.paywallSeen === true })) {
+      void set({ paywallSeen: true });
+      router.push('/paywall?reason=aha');
+      return;
+    }
+    setI(i + 1);
+  }
   const g = goalLines(s.onb?.goal);
 
   if (i === last) return (
@@ -52,7 +61,7 @@ export default function Result() {
       {!open && i > 1 ? <PitchStrip onPress={unlock} /> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}><Button kind="ghost" title="Back" disabled={i === 0} onPress={() => setI(i - 1)} /></View>
-        <View style={{ flex: 1 }}><Button title="Next" onPress={() => setI(i + 1)} /></View>
+        <View style={{ flex: 1 }}><Button title="Next" onPress={goNext} /></View>
       </View>
     </Screen>
   );

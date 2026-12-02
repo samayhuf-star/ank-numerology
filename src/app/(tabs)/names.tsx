@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, Text } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, Eyebrow, Field, H1, P, Screen, Table } from '../../components/ui';
 import { LockIcon } from '../../components/TabIcon';
@@ -8,6 +8,7 @@ import { nameReport, checkSpelling } from '../../engine/nameReport';
 import { canCheck, recordCheck } from '../../logic/entitlements';
 import { daysIndex } from '../../engine/cycles';
 import { C, F } from '../../theme';
+import { proFeatureRoute } from '../../logic/paywall';
 
 export default function Names() {
   const router = useRouter(); const { s, set, active } = useStore();
@@ -17,12 +18,13 @@ export default function Names() {
   const today = daysIndex(new Date());
   const gate = canCheck(s.ent, s.usage, today);
 
-  if (!paid && !s.ent.pro) return (
+  const nameGate = proFeatureRoute('names', { pro: s.ent.pro, reportForProfile: paid, profileCount: s.profiles.length });
+  if (nameGate) return (
     <Screen edges={['top']}><Eyebrow>Names</Eyebrow><H1>Is your name working for you?</H1>
       <Card style={{ opacity: 0.85 }}><P>Name number, spelling options and what to change appear here.</P></Card>
-      <View style={{ alignItems: 'center', paddingVertical: 8 }}><LockIcon size={32} /></View>
-      <Button title="Get the Name Report · $9.99" onPress={() => router.push('/name-report')} />
-      <Button kind="ghost" title="See Pro plans" onPress={() => router.push('/paywall')} /></Screen>);
+      <Pressable accessibilityRole="button" accessibilityLabel="Unlock the name checker" onPress={() => router.push(nameGate as '/paywall')} style={{ alignItems: 'center', paddingVertical: 8 }}><LockIcon size={32} /></Pressable>
+      <Button title="Unlock the name checker" onPress={() => router.push(nameGate as '/paywall')} />
+      <Button kind="ghost" title="Get the Name Report" onPress={() => router.push('/name-report')} /></Screen>);
 
   const base = nameReport(active.name, active.day, active.month, active.year);
   function run() {

@@ -20,6 +20,8 @@ export type State = {
   notif: Notif; startDay: number; lastOpenDay: number; email: string;
   pendingOrders: Order[];
   accountId?: string; // Pins saved report access to its verified account without changing old saved keys.
+  /** The automatic post-reading Ank Pro offer has already been shown. Contextual locks can still open the paywall. */
+  paywallSeen?: boolean;
 };
 export type Order = {
   id: string; appUserId: string; email: string; language: string; profile: Profile; tips: boolean; createdAt: number;

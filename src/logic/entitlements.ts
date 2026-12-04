@@ -3,7 +3,7 @@
 export const FREE_CHECKS = 1;
 export const BUYER_DAILY_CHECKS = 5;
 
-export type Entitlements = { reportBuyer: boolean; pro: boolean };
+export type Entitlements = { reportBuyer: boolean; pro: boolean; lifetime?: boolean };
 export type Usage = { freeUsed: number; day: number; today: number };
 export type CheckResult =
   | { allowed: true; plan: 'pro' | 'buyer' | 'free'; remaining: number | null }

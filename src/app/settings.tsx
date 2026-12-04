@@ -1,3 +1,4 @@
+import { canOfferLifetime } from '../logic/paywall';
 import React, { useState } from 'react';
 import { Linking, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -70,6 +71,7 @@ export default function Settings() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{LANGUAGES.map((l) => <Chip key={l.code} label={l.native} on={s.language === l.code} onPress={() => set({ language: l.code })} />)}</View>
       {coverage(s.language) < 1 ? <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17, fontFamily: F.sans }}>App screens for this language are still being translated and show in English for now. You can still order your Name Report in it where available.</Text> : null}
       <P size={12}>Right-to-left languages apply fully after you restart the app.</P>
+      {canOfferLifetime(s.ent) ? <Button kind="ghost" title="Upgrade to Lifetime" onPress={() => router.push('/paywall?plan=lifetime')} /> : null}
       <Button kind="ghost" title="Ank Pro and Restore Purchases" onPress={() => router.push('/paywall')} />
       <Button kind="ghost" title="Privacy Policy" onPress={() => Linking.openURL(CONFIG.privacyUrl)} />
       <Button kind="ghost" title="Terms of Use" onPress={() => Linking.openURL(CONFIG.termsUrl)} />

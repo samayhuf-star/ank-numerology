@@ -96,7 +96,7 @@ export default function NameReport() {
       <Chip label={t(s.language, 'report.tips')} on={tips} onPress={() => setTips(!tips)} />
       <P size={12}>{t(s.language, 'report.privacy')}</P>
       {err ? <Text accessibilityRole="alert" style={{ color: C.warn, fontFamily: F.sans }}>{err}</Text> : null}
-      {busy ? <ActivityIndicator color={C.gold} /> : <Button title={pending || s.paidProfiles.includes(active.id) ? 'Retry email delivery — no new charge' : t(s.language, 'report.pay')} disabled={!pending && !validEmail(email)} onPress={pay} />}
+      {busy ? <ActivityIndicator color={C.gold} /> : <Button title={pending || s.paidProfiles.includes(active.id) ? 'Retry email delivery — no new charge' : t(s.language, 'report.pay', { price })} disabled={!pending && !validEmail(email)} onPress={pay} />}
       <Button kind="ghost" title="Restore purchases" onPress={() => router.push('/paywall')} />
       <Button kind="ghost" title="Contact support" onPress={() => Linking.openURL(`mailto:${CONFIG.supportEmail}`)} />
       <Button kind="ghost" title="Terms of use" onPress={() => Linking.openURL(CONFIG.termsUrl)} />

@@ -120,7 +120,21 @@ export function headlineFor(reason: string | undefined): { title: string; body: 
     case 'forecast': return { title: 'The full year, month by month', body: 'Ank Pro opens all 12 personal months.' };
     case 'names': return { title: 'See what the name adds', body: 'Ank Pro unlocks the name checker for this profile.' };
     case 'days': return { title: 'Days that suit a start', body: 'Ank Pro marks the stronger days in the month ahead.' };
+    case 'intro': return { title: 'Your reading is ready', body: 'Start Ank Pro free for 7 days to open every chart, the full year and the name checker. Or close this and see your free reading.' };
     case 'aha': return { title: 'Your grid is only the start', body: 'You have seen the first chart. Ank Pro opens the rest of the household reading.' };
     default: return { title: 'Ank Pro', body: 'The full chart, for the people you care about.' };
   }
 }
+
+/** The paywall close controls appear after this delay. */
+export const PAYWALL_CLOSE_DELAY_MS = 3000;
+
+/** `main` sells the subscriptions. `lifetime` is the Settings upgrade for people who already pay. */
+export type PaywallVariant = 'main' | 'lifetime';
+
+export function offersForVariant(offers: PlanOffer[], variant: PaywallVariant): PlanOffer[] {
+  return variant === 'lifetime' ? offers.filter((o) => o.key === 'lifetime') : offers.filter((o) => o.key !== 'lifetime');
+}
+
+/** Lifetime is shown only to people with an active weekly, monthly or yearly plan. */
+export const canOfferLifetime = (ent: { pro: boolean; lifetime?: boolean }) => ent.pro && !ent.lifetime;

@@ -158,6 +158,11 @@ async function readReportBuyer(): Promise<boolean> {
   }
 }
 
+export async function hasStoreKitPro(): Promise<boolean> {
+  if (Platform.OS !== 'ios') return false;
+  return readProEntitlement();
+}
+
 export async function refreshEntitlements() {
   if (Platform.OS !== 'ios') return null;
   if (!(await ensureConnection())) return null;

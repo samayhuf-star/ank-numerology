@@ -9,6 +9,7 @@ import { C, F } from '../theme';
 import { CONFIG } from '../config';
 import { DEFAULT_REMINDERS, normalizeNotif, type ReminderPrefs } from '../services/reminders';
 import { isLifetimeTrialPro } from '../services/lifetimeTrial';
+import { refreshEntitlements } from '../services/purchases';
 
 export type Profile = { id: string; name: string; day: number; month: number; year: number };
 export type Notif = ReminderPrefs;
@@ -66,8 +67,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     writable.current = false;
     try {
       const value = decode(await AsyncStorage.getItem(KEY));
-      const trialPro = await isLifetimeTrialPro();
-      if (trialPro && !value.ent.pro) value.ent = { ...value.ent, pro: true };
+      const ent = await refreshEntitlements();
+      if (ent) {
+        value.ent = { ...value.ent, pro: ent.pro, reportBuyer: ent.reportBuyer || value.ent.reportBuyer };
+      } else {
+        const trialPro = await isLifetimeTrialPro();
+        value.ent = { ...value.ent, pro: trialPro };
+      }
       current.current = value; setS(value); setLoadError(false); writable.current = true;
     } catch {
       setLoadError(true); await SplashScreen.hideAsync().catch(() => {});

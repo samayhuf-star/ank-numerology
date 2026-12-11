@@ -25,9 +25,9 @@ test('yearly is the default Best Value plan, with fallback prices only when the 
   assert.equal(offline.find((p) => p.key === 'weekly')?.price, '$2.99');
   assert.equal(offline.find((p) => p.key === 'monthly')?.price, '$5.99');
   assert.equal(offline.find((p) => p.key === 'lifetime')?.price, '$39.99');
-  assert.equal(offline.find((p) => p.key === 'weekly')?.trialLabel, '7-day free trial');
+  assert.equal(offline.find((p) => p.key === 'weekly')?.hasTrial, false);
   assert.equal(offline[0].hasTrial, true);
-  assert.equal(offline.find((p) => p.key === 'monthly')?.trialLabel, '7-day free trial');
+  assert.equal(offline.find((p) => p.key === 'monthly')?.hasTrial, false);
   assert.equal(offline[0].savings, savingsLabel(FALLBACK_AMOUNTS.annual, FALLBACK_AMOUNTS.weekly));
   assert.match(offline[0].savings ?? '', /^Save \d+%$/);
 });
@@ -44,7 +44,7 @@ test('live store prices replace fallbacks and keep yearly pre-selected', () => {
   assert.equal(live[0].price, '₹1,499');
   assert.equal(live[0].bestValue, true);
   assert.equal(live[0].savings, savingsLabel(1499, 149));
-  assert.equal(live.find((p) => p.key === 'weekly')?.trialLabel, '7-day free trial');
+  assert.equal(live.find((p) => p.key === 'weekly')?.hasTrial, false);
   assert.equal(live.find((p) => p.key === 'monthly')?.hasTrial, false);
   assert.equal(offersFromStore([]).map((p) => p.price).join(','), '$29.99,$2.99,$5.99,$39.99');
 });

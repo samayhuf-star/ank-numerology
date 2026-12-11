@@ -1,6 +1,6 @@
 # Ank Numerology (working name)
 Expo SDK 58 / React Native. Run tests: `npm test`. Types: `npm run typecheck`.
-Free check = full Future Report. Name Report $9.99 (consumable `ank_name_report`, grants lifetime entitlement `report_buyer` = 5 checks/day). Pro = unlimited ($19.99/yr, 3-day trial; $3.99/mo).
-iOS subscriptions use native StoreKit 2 via `expo-iap` (product IDs `ank_pro_weekly`, `ank_pro_monthly`, `ank_pro_yearly`, `ank_pro_lifetime`, and `ank_name_report`). Local testing: `storekit/AnkNumerology.storekit`.
-Env: `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL`. Optional: add `GoogleService-Info.plist` at the repo root to enable Firebase Analytics on iOS builds.
-Open: report backend (PDF + email), translations, privacy/terms URLs, RevenueCat dashboard setup, app name.
+Free check = full Future Report. Name Report $9.99 (`ank_name_report`). Ank Pro: weekly $2.99, monthly $5.99, yearly $29.99 (7-day trial on yearly only), lifetime $39.99 — native StoreKit via `expo-iap` with IDs `com.krosz.anknumerology.*`. Nine onboarding screens each show a dismissible paywall; one more at the end.
+Local StoreKit file: `storekit/AnkNumerology.storekit`.
+Env: `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_TERMS_URL`. Optional: `GoogleService-Info.plist` at repo root for Firebase Analytics.
+Open: report-api App Store Server API verification, translations, privacy/terms URLs.

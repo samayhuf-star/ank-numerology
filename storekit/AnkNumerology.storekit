@@ -18,7 +18,7 @@
       "type": "NonConsumable"
     },
     {
-      "displayPrice": "29.99",
+      "displayPrice": "39.99",
       "familyShareable": false,
       "internalID": "D4E5F602",
       "localizations": [
@@ -28,7 +28,7 @@
           "locale": "en_US"
         }
       ],
-      "productID": "ank_pro_lifetime",
+      "productID": "com.krosz.anknumerology.lifetime",
       "referenceName": "Ank Pro Lifetime",
       "type": "NonConsumable"
     }
@@ -58,11 +58,6 @@
           "familyShareable": false,
           "groupNumber": 1,
           "internalID": "D4E5F611",
-          "introductoryOffer": {
-            "internalID": "D4E5F620",
-            "paymentMode": "free",
-            "subscriptionPeriod": "P1W"
-          },
           "localizations": [
             {
               "description": "Weekly Ank Pro subscription.",
@@ -70,7 +65,7 @@
               "locale": "en_US"
             }
           ],
-          "productID": "ank_pro_weekly",
+          "productID": "com.krosz.anknumerology.weekly",
           "recurringSubscriptionPeriod": "P1W",
           "referenceName": "Ank Pro Weekly",
           "subscriptionGroupID": "21482999",
@@ -83,11 +78,6 @@
           "familyShareable": false,
           "groupNumber": 2,
           "internalID": "D4E5F612",
-          "introductoryOffer": {
-            "internalID": "D4E5F621",
-            "paymentMode": "free",
-            "subscriptionPeriod": "P1W"
-          },
           "localizations": [
             {
               "description": "Monthly Ank Pro subscription.",
@@ -95,7 +85,7 @@
               "locale": "en_US"
             }
           ],
-          "productID": "ank_pro_monthly",
+          "productID": "com.krosz.anknumerology.monthly",
           "recurringSubscriptionPeriod": "P1M",
           "referenceName": "Ank Pro Monthly",
           "subscriptionGroupID": "21482999",
@@ -120,7 +110,7 @@
               "locale": "en_US"
             }
           ],
-          "productID": "ank_pro_yearly",
+          "productID": "com.krosz.anknumerology.yearly",
           "recurringSubscriptionPeriod": "P1Y",
           "referenceName": "Ank Pro Yearly",
           "subscriptionGroupID": "21482999",

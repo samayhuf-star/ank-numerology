@@ -11,7 +11,7 @@ import { CONFIG } from '../config';
 import { C, F } from '../theme';
 import { logPaywallView, type PaywallPlacement } from '../services/analytics';
 import {
-  BENEFITS, defaultPlan, headlineFor, offersFromStore, planCta, type PlanKey, type PlanOffer, type StorePlan,
+  BENEFITS, defaultPlan, fallbackOffers, headlineFor, offersFromStore, planCta, type PlanKey, type PlanOffer, type StorePlan,
 } from '../logic/paywall';
 
 function Badge({ children }: { children: string }) {
@@ -48,8 +48,15 @@ function storePlans(plans: ProPlan[]): StorePlan[] {
 
 function parsePlacement(raw: string | string[] | undefined): PaywallPlacement {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value === 'first_launch' || value === 'post_onboarding') return value;
+  if (value === 'onboarding' || value === 'post_onboarding') return value;
   return 'contextual';
+}
+
+function parseScreenIndex(raw: string | string[] | undefined): number | undefined {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value === undefined || value === '') return undefined;
+  const n = parseInt(value, 10);
+  return Number.isNaN(n) ? undefined : n;
 }
 
 // Native StoreKit paywall (expo-iap). Live prices only — no RevenueCat offerings.
@@ -57,9 +64,11 @@ export default function Paywall() {
   const router = useRouter();
   const { s, set } = useStore();
   const auth = useAuth();
-  const params = useLocalSearchParams<{ reason?: string | string[]; placement?: string | string[] }>();
+  const params = useLocalSearchParams<{ reason?: string | string[]; placement?: string | string[]; screen?: string | string[]; nextStep?: string | string[] }>();
   const reason = Array.isArray(params.reason) ? params.reason[0] : params.reason;
   const placement = parsePlacement(params.placement);
+  const screenIndex = parseScreenIndex(params.screen);
+  const nextStep = Array.isArray(params.nextStep) ? params.nextStep[0] : params.nextStep;
   const copy = headlineFor(reason);
   const [step, setStep] = useState<'benefits' | 'pricing'>('benefits');
   const [msg, setMsg] = useState('');
@@ -83,18 +92,19 @@ export default function Paywall() {
         return;
       }
       const plans = await proPlans();
-      const next = offersFromStore(storePlans(plans));
+      const next = plans.length ? offersFromStore(storePlans(plans)) : fallbackOffers();
       setCatalog(plans);
       setOffers(next);
       setPick(defaultPlan(next));
       if (!plans.length) {
-        setLoadError('We could not load subscription plans from the App Store. Check your connection and try again.');
+        setLoadError('We could not load subscription plans from the App Store. Prices below are typical; tap Retry or continue when the store responds.');
       }
     } catch (e: unknown) {
-    setLoadError(e instanceof Error ? e.message : 'Could not load plans from the App Store.');
-    setCatalog([]);
-    setOffers([]);
-  } finally {
+      setLoadError(e instanceof Error ? e.message : 'Could not load plans from the App Store.');
+      setCatalog([]);
+      setOffers(fallbackOffers());
+      setPick('annual');
+    } finally {
     setReady(true);
   }
   }, []);
@@ -102,8 +112,8 @@ export default function Paywall() {
   useEffect(() => {
     if (viewed.current) return;
     viewed.current = true;
-    void logPaywallView(placement);
-  }, [placement]);
+    void logPaywallView(placement, screenIndex);
+  }, [placement, screenIndex]);
 
   const chosen = offers.find((p) => p.key === pick) ?? offers[0];
   const chosenPlan = catalog.find((p) => p.key === chosen?.key);
@@ -115,11 +125,15 @@ export default function Paywall() {
   }
 
   function dismiss() {
-    if (placement === 'first_launch') void set({ paywallFirstLaunchSeen: true });
-    if (placement === 'post_onboarding') void set({ paywallPostOnboardingSeen: true });
-    if (placement === 'post_onboarding') router.replace('/result');
-    else if (placement === 'first_launch') router.replace('/onboarding');
-    else router.back();
+    if (placement === 'post_onboarding' || nextStep === 'done') {
+      router.replace('/result');
+      return;
+    }
+    if (placement === 'onboarding' && nextStep !== undefined && nextStep !== '') {
+      router.replace(`/onboarding?step=${nextStep}`);
+      return;
+    }
+    router.back();
   }
 
   async function buy() {
@@ -176,9 +190,8 @@ export default function Paywall() {
     }
   }
 
-  const cta = loadError
-    ? 'Retry loading plans'
-    : planCta(chosen, ready && !!catalog.length);
+  const canPurchase = !!chosenPlan && !loadError;
+  const cta = loadError && !chosenPlan ? 'Retry loading plans' : planCta(chosen, ready && canPurchase);
   const close = (
     <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={8}>
       <Text style={{ fontFamily: F.sansMed, color: C.muted, fontSize: 15, lineHeight: 20 }}>Close</Text>
@@ -216,8 +229,8 @@ export default function Paywall() {
         {busy ? <ActivityIndicator color={C.gold} /> : null}
         <Button
           title={cta}
-          disabled={busy || (!loadError && (!ready || !chosenPlan))}
-          onPress={loadError ? () => void loadCatalog() : buy}
+          disabled={busy || (canPurchase ? !ready : !loadError)}
+          onPress={loadError && !canPurchase ? () => void loadCatalog() : buy}
         />
         <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>Cancel anytime in your App Store subscription settings.</Text>
         <Button kind="ghost" title="Restore Purchases" disabled={busy} onPress={doRestore} />
@@ -242,7 +255,7 @@ export default function Paywall() {
         </Card>
       ) : null}
       {!ready ? <ActivityIndicator color={C.gold} /> : null}
-      {ready && !loadError && offers.map((p) => {
+      {ready && offers.map((p) => {
         const on = p.key === pick;
         return (
           <Pressable key={p.key} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setPick(p.key)}

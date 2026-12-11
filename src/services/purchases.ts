@@ -29,10 +29,10 @@ export const ENT_BUYER = 'report_buyer';
 export const OFFERING_NAME_REPORT = 'name_report';
 
 export const PRODUCT_IDS = {
-  weekly: 'ank_pro_weekly',
-  monthly: 'ank_pro_monthly',
-  annual: 'ank_pro_yearly',
-  lifetime: 'ank_pro_lifetime',
+  weekly: 'com.krosz.anknumerology.weekly',
+  monthly: 'com.krosz.anknumerology.monthly',
+  annual: 'com.krosz.anknumerology.yearly',
+  lifetime: 'com.krosz.anknumerology.lifetime',
   nameReport: 'ank_name_report',
 } as const;
 
@@ -284,7 +284,8 @@ export async function introTrialEligible(): Promise<boolean> {
 }
 
 export async function buyPlan(plan: ProPlan, options?: { hasTrial?: boolean }): Promise<BuyResult> {
-  return purchaseSku(plan.productId, { withTrial: options?.hasTrial });
+  const withTrial = plan.key === 'annual' && !!options?.hasTrial;
+  return purchaseSku(plan.productId, { withTrial });
 }
 
 /** @deprecated Native paywall only; kept for type compatibility during migration. */

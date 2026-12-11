@@ -51,12 +51,18 @@ export function savingsLabel(annual: number, weekly: number): string | null {
   return pct >= 1 ? `Save ${pct}%` : null;
 }
 
+/** Only the yearly plan may show a free trial in the product spec. */
+export function trialForPlan(key: PlanKey, intro: IntroOffer): { hasTrial: boolean; trialLabel: string | null } {
+  if (key !== 'annual') return { hasTrial: false, trialLabel: null };
+  return trialFromIntro(intro);
+}
+
 export function fallbackOffers(): PlanOffer[] {
   const savings = savingsLabel(FALLBACK_AMOUNTS.annual, FALLBACK_AMOUNTS.weekly);
   return [
     { key: 'annual', label: 'Yearly', price: '$29.99', period: PERIOD.annual, hasTrial: true, trialLabel: '7-day free trial', bestValue: true, savings },
-    { key: 'weekly', label: 'Weekly', price: '$2.99', period: PERIOD.weekly, hasTrial: true, trialLabel: '7-day free trial', bestValue: false, savings: null },
-    { key: 'monthly', label: 'Monthly', price: '$5.99', period: PERIOD.monthly, hasTrial: true, trialLabel: '7-day free trial', bestValue: false, savings: null },
+    { key: 'weekly', label: 'Weekly', price: '$2.99', period: PERIOD.weekly, hasTrial: false, trialLabel: null, bestValue: false, savings: null },
+    { key: 'monthly', label: 'Monthly', price: '$5.99', period: PERIOD.monthly, hasTrial: false, trialLabel: null, bestValue: false, savings: null },
     { key: 'lifetime', label: 'Lifetime', price: '$39.99', period: PERIOD.lifetime, hasTrial: false, trialLabel: null, bestValue: false, savings: null },
   ];
 }
@@ -70,7 +76,7 @@ export function offersFromStore(plans: StorePlan[]): PlanOffer[] {
   return PLAN_DISPLAY_ORDER.flatMap((key) => {
     const plan = byKey.get(key);
     if (!plan) return [];
-    const trial = trialFromIntro(plan.intro);
+    const trial = trialForPlan(key, plan.intro);
     return [{
       key, label: plan.label, price: plan.price, period: PERIOD[key],
       hasTrial: trial.hasTrial, trialLabel: trial.trialLabel,

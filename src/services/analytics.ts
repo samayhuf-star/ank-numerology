@@ -23,13 +23,10 @@ export function logOnboardingComplete() {
   return logAnalyticsEvent('onboarding_complete');
 }
 
-export type PaywallPlacement = 'onboarding' | 'post_onboarding' | 'contextual';
+export type PaywallPlacement = 'post_onboarding' | 'daily' | 'usage' | 'settings';
 
-export function logPaywallView(placement: PaywallPlacement, screenIndex?: number) {
-  return logAnalyticsEvent('paywall_view', {
-    placement,
-    ...(screenIndex !== undefined ? { screen_index: screenIndex } : {}),
-  });
+export function logPaywallView(placement: PaywallPlacement) {
+  return logAnalyticsEvent('paywall_view', { placement });
 }
 
 export function logTrialStart(productId: string) {

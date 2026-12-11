@@ -9,9 +9,11 @@ import { restoreReports } from '../services/restoreReports';
 import { buyPlan, proPlans, purchasesReady, refreshEntitlements, restore, type ProPlan } from '../services/purchases';
 import { CONFIG } from '../config';
 import { C, F } from '../theme';
-import { logPaywallView, type PaywallPlacement } from '../services/analytics';
+import { logPaywallView, logTrialStart, type PaywallPlacement } from '../services/analytics';
+import { markAutomaticPaywallShown } from '../logic/paywallPrompt';
+import { getLifetimeTrialStatus, startLifetimeTrial } from '../services/lifetimeTrial';
 import {
-  BENEFITS, defaultPlan, fallbackOffers, headlineFor, offersFromStore, planCta, type PlanKey, type PlanOffer, type StorePlan,
+  BENEFITS, defaultPlan, fallbackOffers, headlineFor, lifetimePlanWithAppTrial, offersFromStore, planCta, type PlanKey, type PlanOffer, type StorePlan,
 } from '../logic/paywall';
 
 function Badge({ children }: { children: string }) {
@@ -48,26 +50,27 @@ function storePlans(plans: ProPlan[]): StorePlan[] {
 
 function parsePlacement(raw: string | string[] | undefined): PaywallPlacement {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value === 'onboarding' || value === 'post_onboarding') return value;
-  return 'contextual';
+  if (value === 'post_onboarding' || value === 'daily' || value === 'usage' || value === 'settings') return value;
+  return 'usage';
 }
 
-function parseScreenIndex(raw: string | string[] | undefined): number | undefined {
+function parsePlanSelect(raw: string | string[] | undefined): PlanKey | undefined {
   const value = Array.isArray(raw) ? raw[0] : raw;
-  if (value === undefined || value === '') return undefined;
-  const n = parseInt(value, 10);
-  return Number.isNaN(n) ? undefined : n;
+  if (value === 'weekly' || value === 'monthly' || value === 'annual' || value === 'lifetime') return value;
+  return undefined;
 }
+
+const LIFETIME_APP_TRIAL_ANALYTICS_ID = 'com.krosz.anknumerology.lifetime_app_trial';
 
 // Native StoreKit paywall (expo-iap). Live prices only — no RevenueCat offerings.
 export default function Paywall() {
   const router = useRouter();
   const { s, set } = useStore();
   const auth = useAuth();
-  const params = useLocalSearchParams<{ reason?: string | string[]; placement?: string | string[]; screen?: string | string[]; nextStep?: string | string[] }>();
+  const params = useLocalSearchParams<{ reason?: string | string[]; placement?: string | string[]; nextStep?: string | string[]; select?: string | string[] }>();
   const reason = Array.isArray(params.reason) ? params.reason[0] : params.reason;
   const placement = parsePlacement(params.placement);
-  const screenIndex = parseScreenIndex(params.screen);
+  const initialSelect = parsePlanSelect(params.select);
   const nextStep = Array.isArray(params.nextStep) ? params.nextStep[0] : params.nextStep;
   const copy = headlineFor(reason);
   const [step, setStep] = useState<'benefits' | 'pricing'>('benefits');
@@ -76,7 +79,8 @@ export default function Paywall() {
   const inFlight = useRef(false);
   const [catalog, setCatalog] = useState<ProPlan[]>([]);
   const [offers, setOffers] = useState<PlanOffer[]>([]);
-  const [pick, setPick] = useState<PlanKey>('annual');
+  const [pick, setPick] = useState<PlanKey>(initialSelect ?? 'annual');
+  const [lifetimeTrialEligible, setLifetimeTrialEligible] = useState(false);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const viewed = useRef(false);
@@ -85,35 +89,39 @@ export default function Paywall() {
     setReady(false);
     setLoadError(null);
     try {
+      const trialStatus = await getLifetimeTrialStatus();
+      setLifetimeTrialEligible(trialStatus.eligible);
       if (!purchasesReady()) {
         setLoadError('In-app purchases are not available on this device.');
         setCatalog([]);
-        setOffers([]);
+        setOffers(lifetimePlanWithAppTrial(fallbackOffers(), { eligible: trialStatus.eligible }));
         return;
       }
       const plans = await proPlans();
-      const next = plans.length ? offersFromStore(storePlans(plans)) : fallbackOffers();
+      const base = plans.length ? offersFromStore(storePlans(plans)) : fallbackOffers();
+      const next = lifetimePlanWithAppTrial(base, { eligible: trialStatus.eligible });
       setCatalog(plans);
       setOffers(next);
-      setPick(defaultPlan(next));
+      setPick(initialSelect && next.some((o) => o.key === initialSelect) ? initialSelect : defaultPlan(next));
       if (!plans.length) {
         setLoadError('We could not load subscription plans from the App Store. Prices below are typical; tap Retry or continue when the store responds.');
       }
     } catch (e: unknown) {
       setLoadError(e instanceof Error ? e.message : 'Could not load plans from the App Store.');
       setCatalog([]);
-      setOffers(fallbackOffers());
-      setPick('annual');
+      setOffers(lifetimePlanWithAppTrial(fallbackOffers(), { eligible: false }));
+      setPick(initialSelect ?? 'annual');
     } finally {
-    setReady(true);
-  }
-  }, []);
+      setReady(true);
+    }
+  }, [initialSelect]);
 
   useEffect(() => {
     if (viewed.current) return;
     viewed.current = true;
-    void logPaywallView(placement, screenIndex);
-  }, [placement, screenIndex]);
+    if (placement === 'post_onboarding' || placement === 'daily' || placement === 'usage') markAutomaticPaywallShown();
+    void logPaywallView(placement);
+  }, [placement]);
 
   const chosen = offers.find((p) => p.key === pick) ?? offers[0];
   const chosenPlan = catalog.find((p) => p.key === chosen?.key);
@@ -129,14 +137,27 @@ export default function Paywall() {
       router.replace('/result');
       return;
     }
-    if (placement === 'onboarding' && nextStep !== undefined && nextStep !== '') {
-      router.replace(`/onboarding?step=${nextStep}`);
-      return;
-    }
     router.back();
   }
 
   async function buy() {
+    if (chosen?.key === 'lifetime' && chosen.hasTrial && lifetimeTrialEligible) {
+      inFlight.current = true;
+      setBusy(true);
+      setMsg('');
+      try {
+        const status = await startLifetimeTrial();
+        if (status.active) {
+          await logTrialStart(LIFETIME_APP_TRIAL_ANALYTICS_ID);
+          set((c) => ({ ent: { ...c.ent, pro: true } }));
+          dismiss();
+        } else setMsg('This device has already used the Lifetime free trial.');
+      } finally {
+        inFlight.current = false;
+        setBusy(false);
+      }
+      return;
+    }
     if (!chosenPlan || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -190,8 +211,9 @@ export default function Paywall() {
     }
   }
 
-  const canPurchase = !!chosenPlan && !loadError;
-  const cta = loadError && !chosenPlan ? 'Retry loading plans' : planCta(chosen, ready && canPurchase);
+  const lifetimeAppTrialCta = chosen?.key === 'lifetime' && chosen.hasTrial && lifetimeTrialEligible;
+  const canPurchase = lifetimeAppTrialCta || (!!chosenPlan && !loadError);
+  const cta = loadError && !chosenPlan && !lifetimeAppTrialCta ? 'Retry loading plans' : planCta(chosen, ready && canPurchase);
   const close = (
     <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={8}>
       <Text style={{ fontFamily: F.sansMed, color: C.muted, fontSize: 15, lineHeight: 20 }}>Close</Text>
@@ -246,7 +268,7 @@ export default function Paywall() {
       </View>
       <Eyebrow>Ank Pro</Eyebrow>
       <H1>Choose a plan</H1>
-      <P>Prices and any free trial come from the App Store for your region. Yearly is selected when available.</P>
+      <P>Prices and the yearly free trial come from the App Store. Lifetime includes a 7-day app-side trial (not a StoreKit intro offer), then a one-time purchase.</P>
       {msg ? <Text accessibilityRole="alert" style={{ color: C.muted, fontFamily: F.sans, lineHeight: 20 }}>{msg}</Text> : null}
       {loadError ? (
         <Card gold>

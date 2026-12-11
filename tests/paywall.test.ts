@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BENEFITS, FALLBACK_AMOUNTS, defaultPlan, fallbackOffers, headlineFor, offersFromStore, paywallStepAfter, planCta, proFeatureRoute, savingsLabel, shouldPresentAha, trialFromIntro,
+  BENEFITS, FALLBACK_AMOUNTS, LIFETIME_APP_TRIAL_LABEL, defaultPlan, fallbackOffers, headlineFor, lifetimePlanWithAppTrial, offersFromStore, paywallStepAfter, planCta, proFeatureRoute, savingsLabel, shouldPresentAha, trialFromIntro,
 } from '../src/logic/paywall.ts';
 
 const access = { pro: false, reportForProfile: false, profileCount: 1 };
@@ -55,6 +55,9 @@ test('the primary CTA names the free trial only when the selected plan has one',
   assert.equal(planCta({ key: 'annual', hasTrial: false }, true), 'Subscribe yearly');
   assert.equal(planCta({ key: 'monthly', hasTrial: false }, true), 'Subscribe monthly');
   assert.equal(planCta({ key: 'lifetime', hasTrial: false }, true), 'Buy Lifetime');
+  assert.equal(planCta({ key: 'lifetime', hasTrial: true }, true), 'Start 7-day free trial');
+  const withLifetimeTrial = lifetimePlanWithAppTrial(fallbackOffers(), { eligible: true });
+  assert.equal(withLifetimeTrial.find((p) => p.key === 'lifetime')?.trialLabel, LIFETIME_APP_TRIAL_LABEL);
   assert.deepEqual(trialFromIntro({ price: 0, periodUnit: 'DAY', periodNumberOfUnits: 7 }), { hasTrial: true, trialLabel: '7-day free trial' });
   assert.equal(trialFromIntro({ price: 1, periodUnit: 'DAY', periodNumberOfUnits: 7 }).hasTrial, false);
   assert.equal(trialFromIntro(null).hasTrial, false);
@@ -64,13 +67,13 @@ test('the first grid offers Ank Pro once, and locked features route to a reason'
   assert.equal(shouldPresentAha({ pro: false, seen: false }), true);
   assert.equal(shouldPresentAha({ pro: false, seen: true }), false);
   assert.equal(shouldPresentAha({ pro: true, seen: false }), false);
-  assert.equal(proFeatureRoute('second-profile', access), '/paywall?reason=profiles');
+  assert.equal(proFeatureRoute('second-profile', access), '/paywall?placement=usage&reason=profiles');
   assert.equal(proFeatureRoute('second-profile', { ...access, profileCount: 0 }), null);
-  assert.equal(proFeatureRoute('forecast', access), '/paywall?reason=forecast');
+  assert.equal(proFeatureRoute('forecast', access), '/paywall?placement=usage&reason=forecast');
   assert.equal(proFeatureRoute('forecast', { ...access, reportForProfile: true }), null);
-  assert.equal(proFeatureRoute('names', access), '/paywall?reason=names');
+  assert.equal(proFeatureRoute('names', access), '/paywall?placement=usage&reason=names');
   assert.equal(proFeatureRoute('names', { ...access, pro: true }), null);
-  assert.equal(proFeatureRoute('best-days', access), '/paywall?reason=days');
+  assert.equal(proFeatureRoute('best-days', access), '/paywall?placement=usage&reason=days');
   assert.equal(proFeatureRoute('best-days', { ...access, pro: true }), null);
   assert.match(headlineFor('aha').title, /grid/i);
   assert.doesNotMatch(JSON.stringify(BENEFITS) + headlineFor('days').body, /artificial intelligence|\bAI\b|diagnos|medical advice/i);

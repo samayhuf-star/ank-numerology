@@ -8,6 +8,7 @@ import { createSaveQueue } from '../logic/persistence';
 import { C, F } from '../theme';
 import { CONFIG } from '../config';
 import { DEFAULT_REMINDERS, normalizeNotif, type ReminderPrefs } from '../services/reminders';
+import { isLifetimeTrialPro } from '../services/lifetimeTrial';
 
 export type Profile = { id: string; name: string; day: number; month: number; year: number };
 export type Notif = ReminderPrefs;
@@ -22,8 +23,10 @@ export type State = {
   accountId?: string; // Pins saved report access to its verified account without changing old saved keys.
   /** The automatic post-reading Ank Pro offer has already been shown. Contextual locks can still open the paywall. */
   paywallSeen?: boolean;
-  paywallFirstLaunchSeen?: boolean;
-  paywallPostOnboardingSeen?: boolean;
+  /** Calendar day index when we last showed an automatic paywall. */
+  lastPaywallDay?: number;
+  /** Key actions since the last automatic paywall. */
+  actionsSincePaywall?: number;
 };
 export type Order = {
   id: string; appUserId: string; email: string; language: string; profile: Profile; tips: boolean; createdAt: number;
@@ -63,6 +66,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     writable.current = false;
     try {
       const value = decode(await AsyncStorage.getItem(KEY));
+      const trialPro = await isLifetimeTrialPro();
+      if (trialPro && !value.ent.pro) value.ent = { ...value.ent, pro: true };
       current.current = value; setS(value); setLoadError(false); writable.current = true;
     } catch {
       setLoadError(true); await SplashScreen.hideAsync().catch(() => {});

@@ -22,6 +22,7 @@ import {
   logPurchaseSuccess,
   logTrialStart,
 } from './analytics';
+import { isLifetimeTrialPro } from './lifetimeTrial';
 
 // App Store product identifiers (must match App Store Connect + local StoreKit config).
 export const ENT_PRO = 'pro';
@@ -160,8 +161,12 @@ async function readReportBuyer(): Promise<boolean> {
 export async function refreshEntitlements() {
   if (Platform.OS !== 'ios') return null;
   if (!(await ensureConnection())) return null;
-  const [pro, reportBuyer] = await Promise.all([readProEntitlement(), readReportBuyer()]);
-  return { pro, reportBuyer };
+  const [storePro, reportBuyer, trialPro] = await Promise.all([
+    readProEntitlement(),
+    readReportBuyer(),
+    isLifetimeTrialPro(),
+  ]);
+  return { pro: storePro || trialPro, reportBuyer };
 }
 
 export async function restore() {

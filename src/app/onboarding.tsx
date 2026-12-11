@@ -59,14 +59,6 @@ export default function Onboarding() {
     year: !y ? L('dob.pickYear') : (dateOk ? undefined : L('dob.error')),
   } : {};
 
-  function offerPaywall(screenIndex: number, nextStep: number) {
-    if (s.ent.pro) {
-      goStep(nextStep);
-      return;
-    }
-    router.push(`/paywall?placement=onboarding&screen=${screenIndex}&nextStep=${nextStep}`);
-  }
-
   async function completeOnboarding() {
     if (reminders) await requestPermission().catch(() => false);
     setPushConsent(false);
@@ -78,11 +70,11 @@ export default function Onboarding() {
       onboarded: true, language: lang, focus: [], onb: goal ? { goal } : {},
       profiles: [{ id, name: name.trim(), day, month, year }], activeId: id, usage,
       notif: { daily: reminders, practice: reminders, weekly: reminders, yearNote: reminders, tips: 'no', time: '08:00' },
-      startDay: today, lastOpenDay: today,
+      startDay: today, lastOpenDay: today, lastPaywallDay: today,
     });
     void logOnboardingComplete();
     if (alreadyPro) router.replace('/result');
-    else router.push(`/paywall?placement=post_onboarding&screen=${ONBOARDING_SCREENS - 1}&nextStep=done`);
+    else router.push('/paywall?placement=post_onboarding&nextStep=done');
   }
 
   const dots = (
@@ -97,13 +89,13 @@ export default function Onboarding() {
     <>
       <View>{dots}</View>
       <Button title={primary} onPress={onPrimary} />
-      {back ? <Button kind="ghost" title="Back" onPress={back} /> : <Button kind="ghost" title={L('skip')} onPress={() => offerPaywall(step, Math.min(step + 1, ONBOARDING_SCREENS - 1))} />}
+      {back ? <Button kind="ghost" title="Back" onPress={back} /> : <Button kind="ghost" title={L('skip')} onPress={() => goStep(Math.min(step + 1, ONBOARDING_SCREENS - 1))} />}
     </>
   );
 
   if (step === 0) {
     return (
-      <Screen footer={footer(L('next'), () => offerPaywall(0, 1))}>
+      <Screen footer={footer(L('next'), () => goStep(1))}>
         <Text style={{ fontFamily: F.serif, fontSize: 13, lineHeight: 18, color: C.gold, letterSpacing: 1.2 }}>ANK</Text>
         <H1>{L('welcome.title')}</H1>
         <P>{L('welcome.body')}</P>
@@ -115,7 +107,7 @@ export default function Onboarding() {
 
   if (step === 1) {
     return (
-      <Screen footer={footer(L('next'), () => offerPaywall(1, 2), () => goStep(0))}>
+      <Screen footer={footer(L('next'), () => goStep(2), () => goStep(0))}>
         <H1>{L('lang.title')}</H1>
         <P>{L('lang.body')}</P>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{LANGUAGES.map((l) => <Chip key={l.code} label={l.native} on={lang === l.code} onPress={() => setLang(l.code)} />)}</View>
@@ -127,7 +119,7 @@ export default function Onboarding() {
 
   if (step === 2) {
     return (
-      <Screen footer={footer(L('continue'), () => { if (nameOk) offerPaywall(2, 3); else setTried(true); }, () => goStep(1))}>
+      <Screen footer={footer(L('continue'), () => { if (nameOk) goStep(3); else setTried(true); }, () => goStep(1))}>
         <H1>{L('name.title')}</H1>
         <P>{L('name.body')}</P>
         <Glass alert={tried && !nameOk}>
@@ -140,7 +132,7 @@ export default function Onboarding() {
 
   if (step === 3) {
     return (
-      <Screen footer={footer(L('continue'), () => { if (dateOk) offerPaywall(3, 4); else setTried(true); }, () => goStep(2))}>
+      <Screen footer={footer(L('continue'), () => { if (dateOk) goStep(4); else setTried(true); }, () => goStep(2))}>
         <H1>{L('dob.title')}</H1>
         <P>{L('dob.body')}</P>
         <BirthFields glass d={d} m={m} y={y} setD={setD} setM={setM} setY={setY} lang={lang} errors={dobErr} labels={{ day: L('dob.day'), month: L('dob.month'), year: L('dob.year') }} />
@@ -151,7 +143,7 @@ export default function Onboarding() {
 
   if (step === 4) {
     return (
-      <Screen footer={footer(L('continue'), () => offerPaywall(4, 5), () => goStep(3))}>
+      <Screen footer={footer(L('continue'), () => goStep(5), () => goStep(3))}>
         <H1>{L('alerts.group')}</H1>
         <P>{L('alerts.groupBody')}</P>
         <Glass>
@@ -173,7 +165,7 @@ export default function Onboarding() {
 
   if (step === 5) {
     return (
-      <Screen footer={footer(L('next'), () => offerPaywall(5, 6), () => goStep(4))}>
+      <Screen footer={footer(L('next'), () => goStep(6), () => goStep(4))}>
         <H1>{L('systems.title')}</H1>
         <P>{L('systems.body')}</P>
         <LoShuGridView counts={grid} aura />
@@ -189,7 +181,7 @@ export default function Onboarding() {
 
   if (step === 6) {
     return (
-      <Screen footer={footer(L('next'), () => offerPaywall(6, 7), () => goStep(5))}>
+      <Screen footer={footer(L('next'), () => goStep(7), () => goStep(5))}>
         <H1>{L('systems.chaldean')}</H1>
         <P muted={false}>{L('systems.chaldeanBody')}</P>
         <Card>
@@ -202,7 +194,7 @@ export default function Onboarding() {
 
   if (step === 7) {
     return (
-      <Screen footer={footer(L('next'), () => offerPaywall(7, 8), () => goStep(6))}>
+      <Screen footer={footer(L('next'), () => goStep(8), () => goStep(6))}>
         <H1>{L('systems.western')}</H1>
         <P muted={false}>{L('systems.westernBody')}</P>
         <Card>

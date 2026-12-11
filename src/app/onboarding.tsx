@@ -12,6 +12,7 @@ import { recordCheck } from '../logic/entitlements';
 import { daysIndex } from '../engine/cycles';
 import { requestPermission } from '../services/notifications';
 import { setPushConsent } from '../services/push';
+import { logOnboardingComplete } from '../services/analytics';
 import { C, F } from '../theme';
 
 /** Number of onboarding screens (read by the autopilot panel). */
@@ -48,13 +49,16 @@ export default function Onboarding() {
     const today = daysIndex(new Date());
     const id = `p${Date.now()}`;
     const usage = recordCheck(s.ent, s.usage, today);
+    const alreadyPro = s.ent.pro;
     set({
       onboarded: true, language: lang, focus: [], onb: goal ? { goal } : {},
       profiles: [{ id, name: name.trim(), day, month, year }], activeId: id, usage,
       notif: { daily: reminders, practice: reminders, weekly: reminders, yearNote: reminders, tips: 'no', time: '08:00' },
       startDay: today, lastOpenDay: today,
     });
-    router.replace('/result');
+    void logOnboardingComplete();
+    if (alreadyPro) router.replace('/result');
+    else router.replace('/paywall?placement=post_onboarding');
   }
 
   const dots = (

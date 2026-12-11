@@ -8,6 +8,7 @@ import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-goog
 import { AppState, I18nManager } from 'react-native';
 import { StoreProvider, useStore } from '../store';
 import { AuthProvider, useAuth } from '../services/auth';
+import { logAppOpen } from '../services/analytics';
 import { initPurchases, refreshEntitlements } from '../services/purchases';
 import { initPush } from '../services/push';
 import { restoreReports } from '../services/restoreReports';
@@ -55,6 +56,7 @@ function Boot() {
 
   useEffect(() => {
     if (!s.loaded) return;
+    void logAppOpen();
     const today = daysIndex(new Date());
     set((cur) => ({ lastOpenDay: today, startDay: cur.startDay || today }));
     if (initPurchases() && (auth.billingReady || !s.accountId)) refreshEntitlements().then(async (e) => {

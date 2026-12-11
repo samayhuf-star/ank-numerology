@@ -1,14 +1,15 @@
 import { goalLines } from '../logic/goal';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Button, Card, Eyebrow, H1, P, Screen } from '../components/ui';
 import { useStore } from '../store';
 import { useAuth } from '../services/auth';
 import { restoreReports } from '../services/restoreReports';
-import { buyPlan, proPlans, purchasesReady, refreshEntitlements, restore, showProPaywall, type ProPlan } from '../services/purchases';
+import { buyPlan, proPlans, purchasesReady, refreshEntitlements, restore, type ProPlan } from '../services/purchases';
 import { CONFIG } from '../config';
 import { C, F } from '../theme';
+import { logPaywallView, type PaywallPlacement } from '../services/analytics';
 import {
   BENEFITS, defaultPlan, headlineFor, offersFromStore, planCta, type PlanKey, type PlanOffer, type StorePlan,
 } from '../logic/paywall';
@@ -23,73 +24,163 @@ function Badge({ children }: { children: string }) {
 
 function storePlans(plans: ProPlan[]): StorePlan[] {
   return plans.map((p) => {
-    const intro = p.pkg.product.introPrice;
+    const sub = p.product as {
+      introductoryPricePaymentModeIOS?: string;
+      introductoryPriceNumberOfPeriodsIOS?: string | null;
+      introductoryPriceSubscriptionPeriodIOS?: string | null;
+      price?: number | null;
+    };
+    const periodCount = parseInt(sub.introductoryPriceNumberOfPeriodsIOS ?? '0', 10) || 0;
+    const periodUnit = String(sub.introductoryPriceSubscriptionPeriodIOS ?? 'DAY');
+    const freeIntro = sub.introductoryPricePaymentModeIOS === 'free-trial';
+    const intro = freeIntro && periodCount > 0
+      ? { price: 0, periodUnit, periodNumberOfUnits: periodCount }
+      : null;
     return {
-      key: p.key, label: p.label, price: p.pkg.product.priceString, amount: p.pkg.product.price,
-      intro: intro ? { price: intro.price, periodUnit: String(intro.periodUnit), periodNumberOfUnits: intro.periodNumberOfUnits } : null,
+      key: p.key,
+      label: p.label,
+      price: p.product.displayPrice,
+      amount: p.product.price ?? 0,
+      intro,
     };
   });
 }
 
-// Two-step Ank Pro paywall. Live prices come from the RevenueCat "default" offering.
-// The Name Report stays a separate consumable. Restore is always available on the pricing step.
+function parsePlacement(raw: string | string[] | undefined): PaywallPlacement {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value === 'first_launch' || value === 'post_onboarding') return value;
+  return 'contextual';
+}
+
+// Native StoreKit paywall (expo-iap). Live prices only — no RevenueCat offerings.
 export default function Paywall() {
-  const router = useRouter(); const { s, set } = useStore();
+  const router = useRouter();
+  const { s, set } = useStore();
   const auth = useAuth();
-  const params = useLocalSearchParams<{ reason?: string | string[] }>();
+  const params = useLocalSearchParams<{ reason?: string | string[]; placement?: string | string[] }>();
   const reason = Array.isArray(params.reason) ? params.reason[0] : params.reason;
+  const placement = parsePlacement(params.placement);
   const copy = headlineFor(reason);
   const [step, setStep] = useState<'benefits' | 'pricing'>('benefits');
-  const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [catalog, setCatalog] = useState<ProPlan[]>([]);
   const [offers, setOffers] = useState<PlanOffer[]>([]);
   const [pick, setPick] = useState<PlanKey>('annual');
   const [ready, setReady] = useState(false);
-  useEffect(() => {
-    let on = true;
-    proPlans().then((p) => {
-      if (!on) return;
-      const next = offersFromStore(storePlans(p));
-      setCatalog(p);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const viewed = useRef(false);
+
+  const loadCatalog = useCallback(async () => {
+    setReady(false);
+    setLoadError(null);
+    try {
+      if (!purchasesReady()) {
+        setLoadError('In-app purchases are not available on this device.');
+        setCatalog([]);
+        setOffers([]);
+        return;
+      }
+      const plans = await proPlans();
+      const next = offersFromStore(storePlans(plans));
+      setCatalog(plans);
       setOffers(next);
       setPick(defaultPlan(next));
-    }).finally(() => { if (on) setReady(true); });
-    return () => { on = false; };
+      if (!plans.length) {
+        setLoadError('We could not load subscription plans from the App Store. Check your connection and try again.');
+      }
+    } catch (e: unknown) {
+    setLoadError(e instanceof Error ? e.message : 'Could not load plans from the App Store.');
+    setCatalog([]);
+    setOffers([]);
+  } finally {
+    setReady(true);
+  }
   }, []);
+
+  useEffect(() => {
+    if (viewed.current) return;
+    viewed.current = true;
+    void logPaywallView(placement);
+  }, [placement]);
+
   const chosen = offers.find((p) => p.key === pick) ?? offers[0];
-  const chosenPkg = catalog.find((p) => p.key === chosen?.key);
+  const chosenPlan = catalog.find((p) => p.key === chosen?.key);
+
+  async function apply() {
+    const e = await refreshEntitlements();
+    if (e) set((c) => ({ ent: { pro: e.pro, reportBuyer: e.reportBuyer || c.ent.reportBuyer } }));
+    return e;
+  }
+
+  function dismiss() {
+    if (placement === 'first_launch') void set({ paywallFirstLaunchSeen: true });
+    if (placement === 'post_onboarding') void set({ paywallPostOnboardingSeen: true });
+    if (placement === 'post_onboarding') router.replace('/result');
+    else if (placement === 'first_launch') router.replace('/onboarding');
+    else router.back();
+  }
+
   async function buy() {
-    if (!chosenPkg || inFlight.current) return;
-    inFlight.current = true; setBusy(true); setMsg('');
-    try { const r = await buyPlan(chosenPkg.pkg); if (r.ok) { const e = await apply(); if (e?.pro) router.back(); } else if (!r.cancelled) setMsg(r.message ?? 'Purchase failed'); }
-    finally { inFlight.current = false; setBusy(false); }
+    if (!chosenPlan || inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setMsg('');
+    try {
+      const r = await buyPlan(chosenPlan, { hasTrial: chosen?.hasTrial });
+      if (r.ok) {
+        const e = await apply();
+        if (e?.pro) dismiss();
+      } else if (!r.cancelled) setMsg(r.message ?? 'Purchase failed');
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
   }
-  async function apply() { const e = await refreshEntitlements(); if (e) set((c) => ({ ent: { pro: e.pro, reportBuyer: e.reportBuyer || c.ent.reportBuyer } })); return e; }
-  async function openStore() {
-    if (inFlight.current) return;
-    inFlight.current = true; setBusy(true); setMsg('');
-    try { if (!purchasesReady()) { setMsg('Purchases are not set up in this build yet.'); return; } await showProPaywall(); const e = await apply(); if (e?.pro) router.back(); }
-    catch (e: unknown) { setMsg(e instanceof Error ? e.message : 'Something went wrong. Please try again.'); } finally { inFlight.current = false; setBusy(false); }
-  }
+
   async function doRestore() {
-    if (!auth.account) { router.push('/account'); return; }
-    if (!auth.billingReady) { setMsg('Connect your verified purchase account first. Open Manage account and retry.'); return; }
+    if (!auth.account) {
+      router.push('/account');
+      return;
+    }
+    if (!auth.billingReady) {
+      setMsg('Connect your verified purchase account first. Open Manage account and retry.');
+      return;
+    }
     if (inFlight.current) return;
-    inFlight.current = true; setBusy(true); setMsg('');
+    inFlight.current = true;
+    setBusy(true);
+    setMsg('');
     try {
       const e = await restore();
       if (e) set((c) => ({ ent: { pro: e.pro, reportBuyer: e.reportBuyer || c.ent.reportBuyer } }));
       const rep = await restoreReports(s);
-      if (rep) { const { restoredCount, ...patch } = rep; set(patch); }
+      if (rep) {
+        const { restoredCount, ...patch } = rep;
+        set(patch);
+      }
       const found = !!(e?.pro || e?.reportBuyer || rep?.restoredCount || rep?.unusedReports);
-      const parts = [e?.pro ? 'Ank Pro restored.' : '', rep?.restoredCount ? `${rep.restoredCount} Complete Report${rep.restoredCount > 1 ? 's' : ''} unlocked again.` : '', rep?.unusedReports ? 'You have a Complete Report you have not used yet. Open Name Report to get it.' : '', !rep && e?.reportBuyer ? 'Could not reach our server to unlock your reports. Check your connection and restore again.' : ''].filter(Boolean);
+      const parts = [
+        e?.pro ? 'Ank Pro restored.' : '',
+        rep?.restoredCount ? `${rep.restoredCount} Complete Report${rep.restoredCount > 1 ? 's' : ''} unlocked again.` : '',
+        rep?.unusedReports ? 'You have a Complete Report you have not used yet. Open Name Report to get it.' : '',
+        !rep && e?.reportBuyer ? 'Could not reach our server to unlock your reports. Check your connection and restore again.' : '',
+      ].filter(Boolean);
       setMsg(parts.length ? parts.join(' ') : found ? 'Purchases restored.' : 'No purchases found to restore.');
-    } catch { setMsg('Could not restore. Please try again.'); } finally { inFlight.current = false; setBusy(false); }
+    } catch {
+      setMsg('Could not restore. Please try again.');
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
   }
-  const cta = planCta(chosen, ready);
+
+  const cta = loadError
+    ? 'Retry loading plans'
+    : planCta(chosen, ready && !!catalog.length);
   const close = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => router.back()} hitSlop={8}>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={8}>
       <Text style={{ fontFamily: F.sansMed, color: C.muted, fontSize: 15, lineHeight: 20 }}>Close</Text>
     </Pressable>
   );
@@ -97,8 +188,8 @@ export default function Paywall() {
   if (step === 'benefits') return (
     <Screen footer={
       <View style={{ gap: 10 }}>
-        <Button title="Continue" onPress={() => setStep('pricing')} />
-        <Button kind="ghost" title="Not now" onPress={() => router.back()} />
+        <Button title="Continue" onPress={() => { setStep('pricing'); void loadCatalog(); }} />
+        <Button kind="ghost" title="Not now" onPress={dismiss} />
       </View>
     }>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -123,7 +214,11 @@ export default function Paywall() {
     <Screen footer={
       <View style={{ gap: 10 }}>
         {busy ? <ActivityIndicator color={C.gold} /> : null}
-        <Button title={cta} disabled={busy || !ready} onPress={chosenPkg ? buy : openStore} />
+        <Button
+          title={cta}
+          disabled={busy || (!loadError && (!ready || !chosenPlan))}
+          onPress={loadError ? () => void loadCatalog() : buy}
+        />
         <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>Cancel anytime in your App Store subscription settings.</Text>
         <Button kind="ghost" title="Restore Purchases" disabled={busy} onPress={doRestore} />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
@@ -138,9 +233,16 @@ export default function Paywall() {
       </View>
       <Eyebrow>Ank Pro</Eyebrow>
       <H1>Choose a plan</H1>
-      <P>Prices and any free trial come from the App Store for your region. Yearly is selected.</P>
+      <P>Prices and any free trial come from the App Store for your region. Yearly is selected when available.</P>
       {msg ? <Text accessibilityRole="alert" style={{ color: C.muted, fontFamily: F.sans, lineHeight: 20 }}>{msg}</Text> : null}
-      {!ready ? <ActivityIndicator color={C.gold} /> : offers.map((p) => {
+      {loadError ? (
+        <Card gold>
+          <P muted={false}>{loadError}</P>
+          <P size={13}>If this keeps happening, confirm the products are approved in App Store Connect and try again.</P>
+        </Card>
+      ) : null}
+      {!ready ? <ActivityIndicator color={C.gold} /> : null}
+      {ready && !loadError && offers.map((p) => {
         const on = p.key === pick;
         return (
           <Pressable key={p.key} accessibilityRole="radio" accessibilityState={{ selected: on }} onPress={() => setPick(p.key)}
@@ -160,7 +262,6 @@ export default function Paywall() {
           </Pressable>
         );
       })}
-      {!ready || catalog.length ? null : <P size={13}>Store prices could not be loaded. These are the usual prices. Confirm the charge in the App Store before you subscribe.</P>}
       <Button kind="ghost" title={auth.account ? 'Manage account' : 'Sign in to restore reports'} disabled={busy} onPress={() => router.push('/account')} />
     </Screen>
   );

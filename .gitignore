@@ -7,3 +7,5 @@ ios/
 android/
 report-api/node_modules/
 report-api/data/
+GoogleService-Info.plist
+google-services.json

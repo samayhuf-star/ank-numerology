@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BENEFITS, FALLBACK_AMOUNTS, defaultPlan, fallbackOffers, headlineFor, offersFromStore, paywallStepAfter, planCta, proFeatureRoute, savingsLabel, shouldPresentAha, trialFromIntro,
+  BENEFITS, FALLBACK_AMOUNTS, LIFETIME_APP_TRIAL_LABEL, defaultPlan, fallbackOffers, headlineFor, lifetimePlanWithAppTrial, offersFromStore, paywallStepAfter, planCta, proFeatureRoute, savingsLabel, shouldPresentAha, trialFromIntro,
 } from '../src/logic/paywall.ts';
 
 const access = { pro: false, reportForProfile: false, profileCount: 1 };
@@ -25,9 +25,9 @@ test('yearly is the default Best Value plan, with fallback prices only when the 
   assert.equal(offline.find((p) => p.key === 'weekly')?.price, '$2.99');
   assert.equal(offline.find((p) => p.key === 'monthly')?.price, '$5.99');
   assert.equal(offline.find((p) => p.key === 'lifetime')?.price, '$39.99');
-  assert.equal(offline.find((p) => p.key === 'weekly')?.trialLabel, '7-day free trial');
+  assert.equal(offline.find((p) => p.key === 'weekly')?.hasTrial, false);
   assert.equal(offline[0].hasTrial, true);
-  assert.equal(offline.find((p) => p.key === 'monthly')?.trialLabel, '7-day free trial');
+  assert.equal(offline.find((p) => p.key === 'monthly')?.hasTrial, false);
   assert.equal(offline[0].savings, savingsLabel(FALLBACK_AMOUNTS.annual, FALLBACK_AMOUNTS.weekly));
   assert.match(offline[0].savings ?? '', /^Save \d+%$/);
 });
@@ -44,7 +44,7 @@ test('live store prices replace fallbacks and keep yearly pre-selected', () => {
   assert.equal(live[0].price, '₹1,499');
   assert.equal(live[0].bestValue, true);
   assert.equal(live[0].savings, savingsLabel(1499, 149));
-  assert.equal(live.find((p) => p.key === 'weekly')?.trialLabel, '7-day free trial');
+  assert.equal(live.find((p) => p.key === 'weekly')?.hasTrial, false);
   assert.equal(live.find((p) => p.key === 'monthly')?.hasTrial, false);
   assert.equal(offersFromStore([]).map((p) => p.price).join(','), '$29.99,$2.99,$5.99,$39.99');
 });
@@ -55,6 +55,9 @@ test('the primary CTA names the free trial only when the selected plan has one',
   assert.equal(planCta({ key: 'annual', hasTrial: false }, true), 'Subscribe yearly');
   assert.equal(planCta({ key: 'monthly', hasTrial: false }, true), 'Subscribe monthly');
   assert.equal(planCta({ key: 'lifetime', hasTrial: false }, true), 'Buy Lifetime');
+  assert.equal(planCta({ key: 'lifetime', hasTrial: true }, true), 'Start 7-day free trial');
+  const withLifetimeTrial = lifetimePlanWithAppTrial(fallbackOffers(), { eligible: true });
+  assert.equal(withLifetimeTrial.find((p) => p.key === 'lifetime')?.trialLabel, LIFETIME_APP_TRIAL_LABEL);
   assert.deepEqual(trialFromIntro({ price: 0, periodUnit: 'DAY', periodNumberOfUnits: 7 }), { hasTrial: true, trialLabel: '7-day free trial' });
   assert.equal(trialFromIntro({ price: 1, periodUnit: 'DAY', periodNumberOfUnits: 7 }).hasTrial, false);
   assert.equal(trialFromIntro(null).hasTrial, false);
@@ -64,13 +67,13 @@ test('the first grid offers Ank Pro once, and locked features route to a reason'
   assert.equal(shouldPresentAha({ pro: false, seen: false }), true);
   assert.equal(shouldPresentAha({ pro: false, seen: true }), false);
   assert.equal(shouldPresentAha({ pro: true, seen: false }), false);
-  assert.equal(proFeatureRoute('second-profile', access), '/paywall?reason=profiles');
+  assert.equal(proFeatureRoute('second-profile', access), '/paywall?placement=usage&reason=profiles');
   assert.equal(proFeatureRoute('second-profile', { ...access, profileCount: 0 }), null);
-  assert.equal(proFeatureRoute('forecast', access), '/paywall?reason=forecast');
+  assert.equal(proFeatureRoute('forecast', access), '/paywall?placement=usage&reason=forecast');
   assert.equal(proFeatureRoute('forecast', { ...access, reportForProfile: true }), null);
-  assert.equal(proFeatureRoute('names', access), '/paywall?reason=names');
+  assert.equal(proFeatureRoute('names', access), '/paywall?placement=usage&reason=names');
   assert.equal(proFeatureRoute('names', { ...access, pro: true }), null);
-  assert.equal(proFeatureRoute('best-days', access), '/paywall?reason=days');
+  assert.equal(proFeatureRoute('best-days', access), '/paywall?placement=usage&reason=days');
   assert.equal(proFeatureRoute('best-days', { ...access, pro: true }), null);
   assert.match(headlineFor('aha').title, /grid/i);
   assert.doesNotMatch(JSON.stringify(BENEFITS) + headlineFor('days').body, /artificial intelligence|\bAI\b|diagnos|medical advice/i);

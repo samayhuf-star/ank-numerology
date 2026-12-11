@@ -1,15 +1,15 @@
 // POST /api/name-report  — body: Order { id, appUserId, email, language, profile{ id,name,day,month,year }, tips, createdAt }
-// The order is only honoured if RevenueCat shows an unused (or already-spent-on-this-profile) 'ank_name_report' purchase for appUserId.
+// The order is only honoured if App Store verification shows an unused (or already-spent-on-this-profile) Name Report purchase for the verified account.
 // Computes the numerology Name Report, renders a PDF, emails it via Resend. Returns 202 when sent.
 const { Resend } = require('resend');
 const { buildHtml } = require('../lib/html');
 const { htmlToPdf } = require('../lib/render');
 const N = require('../lib/numerology');
-const { authorizeOrder, withDeliveryLock, ledgerReady } = require('../lib/purchases');
+const { authorizeOrder, withDeliveryLock, ledgerReady, storeVerifyConfigured } = require('../lib/purchases');
 const { requireOwner, configured } = require('../lib/ownership');
 
 function readiness() {
-  return Boolean(process.env.RESEND_API_KEY && process.env.REVENUECAT_SECRET_KEY && configured() && ledgerReady());
+  return Boolean(process.env.RESEND_API_KEY && storeVerifyConfigured() && configured() && ledgerReady());
 }
 const FROM = process.env.REPORT_FROM || 'Ank Numerology <reports@adiology.io>';
 const BRAND = 'Ank Numerology';

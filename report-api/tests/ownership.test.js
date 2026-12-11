@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { requireOwner } = require('../lib/ownership');
-test('reports use only a verified Cloud email identity, never the submitted RevenueCat ID', async t => {
+test('reports use only a verified Cloud email identity, never the submitted purchase ID', async t => {
   const original = global.fetch;
   t.after(() => { global.fetch = original; });
   const req = { headers: { authorization: 'Bearer untrusted-token' } };

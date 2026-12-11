@@ -4,4 +4,6 @@ export const CONFIG = {
   termsUrl: process.env.EXPO_PUBLIC_TERMS_URL ?? 'https://klenzer.online/ank-numerology/terms/',       // TODO: real URL before submission
   supportEmail: 'samayhuf@gmail.com',
   supportUrl: 'https://klenzer.online/ank-numerology/support/',
+  /** Key actions before an automatic usage paywall (see logic/paywallPrompt.ts). */
+  paywallEveryNActions: 5,
 };

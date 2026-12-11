@@ -1,0 +1,126 @@
+{
+  "identifier": "E2B4A1C0-ANK-NUMEROLOGY-LOCAL",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "9.99",
+      "familyShareable": false,
+      "internalID": "D4E5F601",
+      "localizations": [
+        {
+          "description": "Complete numerology name report for one profile.",
+          "displayName": "Complete Name Report",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "ank_name_report",
+      "referenceName": "Complete Name Report",
+      "type": "NonConsumable"
+    },
+    {
+      "displayPrice": "39.99",
+      "familyShareable": false,
+      "internalID": "D4E5F602",
+      "localizations": [
+        {
+          "description": "Lifetime Ank Pro access.",
+          "displayName": "Ank Pro Lifetime",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.krosz.anknumerology.lifetime",
+      "referenceName": "Ank Pro Lifetime",
+      "type": "NonConsumable"
+    }
+  ],
+  "settings": {
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": [
+      {
+        "current": null,
+        "enabled": false,
+        "name": "Load Products"
+      }
+    ]
+  },
+  "subscriptionGroups": [
+    {
+      "id": "21482999",
+      "localizations": [],
+      "name": "Ank Pro",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "2.99",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "D4E5F611",
+          "localizations": [
+            {
+              "description": "Weekly Ank Pro subscription.",
+              "displayName": "Ank Pro Weekly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.krosz.anknumerology.weekly",
+          "recurringSubscriptionPeriod": "P1W",
+          "referenceName": "Ank Pro Weekly",
+          "subscriptionGroupID": "21482999",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "5.99",
+          "familyShareable": false,
+          "groupNumber": 2,
+          "internalID": "D4E5F612",
+          "localizations": [
+            {
+              "description": "Monthly Ank Pro subscription.",
+              "displayName": "Ank Pro Monthly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.krosz.anknumerology.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Ank Pro Monthly",
+          "subscriptionGroupID": "21482999",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "29.99",
+          "familyShareable": false,
+          "groupNumber": 3,
+          "internalID": "D4E5F613",
+          "introductoryOffer": {
+            "internalID": "D4E5F622",
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "Yearly Ank Pro subscription.",
+              "displayName": "Ank Pro Yearly",
+              "locale": "en_US"
+            }
+          ],
+          "productID": "com.krosz.anknumerology.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Ank Pro Yearly",
+          "subscriptionGroupID": "21482999",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 4,
+    "minor": 0
+  }
+}

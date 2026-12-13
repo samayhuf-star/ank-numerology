@@ -106,6 +106,13 @@ try {
     await page.getByText('Unlimited family profiles').waitFor({ state: 'visible' });
     await settle(); await shot('10-paywall.png');
   });
+  await step('paywall shows price on first screen and on plans screen', async () => {
+    await page.getByText('$29.99').first().waitFor({ state: 'visible', timeout: 5000 });
+    await btn('Continue').click();
+    await page.getByText('Choose a plan').waitFor({ state: 'visible', timeout: 5000 });
+    for (const px of ['$29.99', '$5.99', '$2.99', '$39.99']) await page.getByText(px).first().waitFor({ state: 'visible', timeout: 5000 });
+    await settle(); await shot('10b-paywall-plans.png');
+  });
   await step('paywall X visible immediately, >=44pt, top-right', async () => {
     const x = btn('Close'); await x.waitFor({ state: 'visible', timeout: 1500 });
     const b = await x.boundingBox();

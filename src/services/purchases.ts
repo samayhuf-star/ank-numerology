@@ -30,10 +30,10 @@ export const ENT_BUYER = 'report_buyer';
 export const OFFERING_NAME_REPORT = 'name_report';
 
 export const PRODUCT_IDS = {
-  weekly: 'com.krosz.anknumerology.weekly',
-  monthly: 'com.krosz.anknumerology.monthly',
-  annual: 'com.krosz.anknumerology.yearly',
-  lifetime: 'com.krosz.anknumerology.lifetime',
+  weekly: 'ank_pro_weekly',
+  monthly: 'ank_pro_monthly',
+  annual: 'ank_pro_yearly',
+  lifetime: 'ank_pro_lifetime',
   nameReport: 'ank_name_report',
 } as const;
 

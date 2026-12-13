@@ -18,7 +18,7 @@
       "entitlements": {
         "aps-environment": "production"
       },
-      "buildNumber": "18",
+      "buildNumber": "19",
       "googleServicesFile": "./GoogleService-Info.plist"
     },
     "android": {

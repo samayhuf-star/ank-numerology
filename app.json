@@ -65,7 +65,7 @@
         "expo-build-properties",
         {
           "ios": {
-            "useFrameworks": "static"
+            "useFrameworks": "dynamic"
           }
         }
       ]
@@ -82,7 +82,6 @@
         }
       },
       "eas": {
-        "projectId": "e243c18e-f35d-4f4b-94dd-7524864b95e6",
         "build": {
           "experimental": {
             "ios": {
@@ -99,10 +98,11 @@
               ]
             }
           }
-        }
+        },
+        "projectId": "5418a965-9c36-4355-ade6-bd2f0e975229"
       },
       "oneSignalAppId": "6d429b65-b452-457f-82c8-f42e439570c7"
     },
-    "owner": "krosz-3"
+    "owner": "rizwiz-enterprices"
   }
 }

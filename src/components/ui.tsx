@@ -105,6 +105,30 @@ export function Chip({ label, on, onPress }: { label: string; on: boolean; onPre
     </Pressable>
   );
 }
+/** Equal-size option grid: fixed columns, same width and height, centered text. */
+export function OptionGrid({ options, value, onChange, columns = 2, height = 60 }: {
+  options: { id: string; label: string }[]; value: string; onChange: (id: string) => void; columns?: number; height?: number;
+}) {
+  const rows: ({ id: string; label: string } | null)[][] = [];
+  for (let i = 0; i < options.length; i += columns) {
+    const row: ({ id: string; label: string } | null)[] = options.slice(i, i + columns);
+    rows.push(row);
+  }
+  return (
+    <View accessibilityRole="radiogroup" style={{ gap: 12 }}>
+      {rows.map((row, ri) => (
+        <View key={ri} style={{ flexDirection: 'row', gap: 12 }}>
+          {row.map((o, ci) => o ? (
+            <Pressable key={o.id} accessibilityRole="radio" accessibilityLabel={o.label} accessibilityState={{ selected: value === o.id, checked: value === o.id }} onPress={() => onChange(o.id)}
+              style={{ flex: 1, flexBasis: 0, minWidth: 0, height, borderRadius: 16, borderWidth: value === o.id ? 1.5 : 1, borderColor: value === o.id ? C.gold : C.border, backgroundColor: value === o.id ? C.gold : C.card, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }}>
+              <Text numberOfLines={2} style={{ fontFamily: F.sansMed, fontSize: 15, lineHeight: 20, textAlign: 'center', color: value === o.id ? C.ink : C.text }}>{o.label}</Text>
+            </Pressable>
+          ) : <View key={`pad${ci}`} style={{ flex: 1, flexBasis: 0, minWidth: 0 }} />)}
+        </View>
+      ))}
+    </View>
+  );
+}
 export function Table({ head, rows, widths }: { head: string[]; rows: (string | number)[][]; widths?: number[] }) {
   const w = (i: number) => ({ flex: widths?.[i] ?? 1, minWidth: 0 });
   return (

@@ -139,7 +139,8 @@ export default function Paywall() {
 
   function dismiss() {
     if (placement === 'post_onboarding' || nextStep === 'done') {
-      router.replace('/result');
+      // Home. replace so the paywall (and onboarding) are gone from the back stack.
+      router.replace('/(tabs)/today');
       return;
     }
     router.back();
@@ -220,8 +221,9 @@ export default function Paywall() {
   const canPurchase = lifetimeAppTrialCta || (!!chosenPlan && !loadError);
   const cta = loadError && !chosenPlan && !lifetimeAppTrialCta ? 'Retry loading plans' : planCta(chosen, ready && canPurchase);
   const close = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={12}>
-      <Text style={{ fontFamily: F.sansMed, color: C.muted, fontSize: 22, lineHeight: 26 }}>✕</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={8}
+      style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' }}>
+      <Text style={{ fontFamily: F.sansMed, color: C.text, fontSize: 22, lineHeight: 26 }}>✕</Text>
     </Pressable>
   );
 

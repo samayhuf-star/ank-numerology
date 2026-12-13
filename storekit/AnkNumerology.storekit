@@ -28,7 +28,7 @@
           "locale": "en_US"
         }
       ],
-      "productID": "com.krosz.anknumerology.lifetime",
+      "productID": "ank_pro_lifetime",
       "referenceName": "Ank Pro Lifetime",
       "type": "NonConsumable"
     }
@@ -65,7 +65,7 @@
               "locale": "en_US"
             }
           ],
-          "productID": "com.krosz.anknumerology.weekly",
+          "productID": "ank_pro_weekly",
           "recurringSubscriptionPeriod": "P1W",
           "referenceName": "Ank Pro Weekly",
           "subscriptionGroupID": "21482999",
@@ -85,7 +85,7 @@
               "locale": "en_US"
             }
           ],
-          "productID": "com.krosz.anknumerology.monthly",
+          "productID": "ank_pro_monthly",
           "recurringSubscriptionPeriod": "P1M",
           "referenceName": "Ank Pro Monthly",
           "subscriptionGroupID": "21482999",
@@ -110,7 +110,7 @@
               "locale": "en_US"
             }
           ],
-          "productID": "com.krosz.anknumerology.yearly",
+          "productID": "ank_pro_yearly",
           "recurringSubscriptionPeriod": "P1Y",
           "referenceName": "Ank Pro Yearly",
           "subscriptionGroupID": "21482999",

@@ -19,7 +19,7 @@ Branch `ios-push/spec-1213` (base: PR #11). Nothing pushed; no EAS build/submit 
 - `GoogleService-Info.plist` stays gitignored / uncommitted. `extra.eas.projectId` and `owner` untouched.
 
 ## Product IDs (existing, kept)
-`com.krosz.anknumerology.weekly|monthly|yearly|lifetime` (+ `ank_name_report` consumable report). These pre-existed in code and the .storekit file, so I did not rename them to `com.samay.ank.*`. Confirm they match ASC.
+`ank_pro_weekly|monthly|yearly|lifetime` (+ `ank_name_report` consumable report). Corrected to the IDs that exist in App Store Connect (the earlier com.krosz.anknumerology.* IDs do not exist in ASC, so prices never loaded).
 
 ## OneSignal
 App id `6d429b65-b452-457f-82c8-f42e439570c7` (existing, from `eas.json` env); now also in `app.json extra.oneSignalAppId` as fallback. App Group for the NSE: `group.com.samay.ank.onesignal` (plugin default; NSE bundle id `com.samay.ank.OneSignalNotificationServiceExtension`).

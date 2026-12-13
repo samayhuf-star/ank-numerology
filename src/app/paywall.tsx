@@ -61,7 +61,7 @@ function parsePlanSelect(raw: string | string[] | undefined): PlanKey | undefine
   return undefined;
 }
 
-const LIFETIME_APP_TRIAL_ANALYTICS_ID = 'com.krosz.anknumerology.lifetime_app_trial';
+const LIFETIME_APP_TRIAL_ANALYTICS_ID = 'ank_pro_lifetime_app_trial';
 
 // Native StoreKit paywall (expo-iap). Live prices only — no RevenueCat offerings.
 export default function Paywall() {
@@ -121,6 +121,8 @@ export default function Paywall() {
     }
   }, [initialSelect]);
 
+  useEffect(() => { void loadCatalog(); }, [loadCatalog]);
+
   useEffect(() => {
     if (viewed.current) return;
     viewed.current = true;
@@ -139,7 +141,8 @@ export default function Paywall() {
 
   function dismiss() {
     if (placement === 'post_onboarding' || nextStep === 'done') {
-      router.replace('/result');
+      // Home. replace so the paywall (and onboarding) are gone from the back stack.
+      router.replace('/(tabs)/today');
       return;
     }
     router.back();
@@ -220,15 +223,21 @@ export default function Paywall() {
   const canPurchase = lifetimeAppTrialCta || (!!chosenPlan && !loadError);
   const cta = loadError && !chosenPlan && !lifetimeAppTrialCta ? 'Retry loading plans' : planCta(chosen, ready && canPurchase);
   const close = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={12}>
-      <Text style={{ fontFamily: F.sansMed, color: C.muted, fontSize: 22, lineHeight: 26 }}>✕</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={8}
+      style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' }}>
+      <Text style={{ fontFamily: F.sansMed, color: C.text, fontSize: 22, lineHeight: 26 }}>✕</Text>
     </Pressable>
   );
+
+  const shownOffers = offers.length ? offers : fallbackOffers();
+  const yearly = shownOffers.find((o) => o.key === 'annual');
+  const trialLine = yearly?.hasTrial && yearly.trialLabel ? `${yearly.trialLabel}, then ${yearly.price} ${yearly.period}` : null;
 
   if (step === 'benefits') return (
     <Screen footer={
       <View style={{ gap: 10 }}>
-        <Button title="Continue" onPress={() => { setStep('pricing'); void loadCatalog(); }} />
+        <Text accessibilityLabel="Trial offer" style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 15, lineHeight: 21, textAlign: 'center', opacity: ready ? 1 : 0.6 }}>{trialLine ?? `${yearly?.price ?? ''} ${yearly?.period ?? ''}`.trim()}</Text>
+        <Button title={trialLine ? 'Continue' : 'See plans'} onPress={() => { setStep('pricing'); if (loadError) void loadCatalog(); }} />
         <Button kind="ghost" title="Not now" onPress={dismiss} />
       </View>
     }>
@@ -247,6 +256,18 @@ export default function Paywall() {
           <P>{b.body}</P>
         </Card>
       ))}
+      <Card gold>
+        <Eyebrow>Plans and prices</Eyebrow>
+        <View style={{ gap: 6, opacity: ready ? 1 : 0.55 }}>
+          {shownOffers.map((o) => (
+            <View key={o.key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+              <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 15, lineHeight: 21 }}>{o.label}</Text>
+              <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 15, lineHeight: 21 }}>{`${o.price} ${o.period}`}</Text>
+            </View>
+          ))}
+        </View>
+        <P size={12}>{ready ? 'Prices are shown in your local currency by the App Store. Cancel anytime in your App Store subscription settings.' : 'Updating prices from the App Store…'}</P>
+      </Card>
     </Screen>
   );
 

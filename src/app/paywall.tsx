@@ -10,6 +10,7 @@ import { buyPlan, proPlans, purchasesReady, refreshEntitlements, restore, type P
 import { CONFIG } from '../config';
 import { C, F } from '../theme';
 import { logPaywallView, logTrialStart, type PaywallPlacement } from '../services/analytics';
+import { setAdContext } from '../ads/fullscreen';
 import { markAutomaticPaywallShown } from '../logic/paywallPrompt';
 import { getLifetimeTrialStatus, startLifetimeTrial } from '../services/lifetimeTrial';
 import {
@@ -77,6 +78,10 @@ export default function Paywall() {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  useEffect(() => {
+    setAdContext({ paywallVisible: true });
+    return () => setAdContext({ paywallVisible: false });
+  }, []);
   const [catalog, setCatalog] = useState<ProPlan[]>([]);
   const [offers, setOffers] = useState<PlanOffer[]>([]);
   const [pick, setPick] = useState<PlanKey>(initialSelect ?? 'annual');
@@ -215,8 +220,8 @@ export default function Paywall() {
   const canPurchase = lifetimeAppTrialCta || (!!chosenPlan && !loadError);
   const cta = loadError && !chosenPlan && !lifetimeAppTrialCta ? 'Retry loading plans' : planCta(chosen, ready && canPurchase);
   const close = (
-    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={8}>
-      <Text style={{ fontFamily: F.sansMed, color: C.muted, fontSize: 15, lineHeight: 20 }}>Close</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={12}>
+      <Text style={{ fontFamily: F.sansMed, color: C.muted, fontSize: 22, lineHeight: 26 }}>✕</Text>
     </Pressable>
   );
 

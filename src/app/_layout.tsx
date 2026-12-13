@@ -12,6 +12,12 @@ import { logAppOpen } from '../services/analytics';
 import { resetPaywallSession } from '../logic/paywallPrompt';
 import { checkDailyPaywallOnOpen } from '../services/paywallEngagement';
 import { initPurchases, refreshEntitlements } from '../services/purchases';
+import { initAds } from '../ads/init';
+import { loadAdRemoteConfig } from '../ads/remoteConfig';
+import { loadAdSessionState, markAdSessionCompleted } from '../ads/session';
+import { setAdContext } from '../ads/fullscreen';
+import { maybeShowAppOpen, preloadAppOpen } from '../ads/appOpen';
+import { preloadInterstitial } from '../ads/interstitial';
 import { initPush } from '../services/push';
 import { restoreReports } from '../services/restoreReports';
 import { reschedule } from '../services/notifications';
@@ -34,6 +40,7 @@ function Boot() {
     const sub = AppState.addEventListener('change', state => {
       if (state === 'background' || state === 'inactive') {
         resetPaywallSession();
+        void markAdSessionCompleted();
         return;
       }
       const snapshot = latest.current;
@@ -42,6 +49,7 @@ function Boot() {
       void set({ lastOpenDay: daysIndex(new Date()) });
       reschedule(snapshot, profile).catch(() => {});
       void checkDailyPaywallOnOpen(snapshot, set, router);
+      if (!snapshot.ent.pro) void maybeShowAppOpen();
       const signed = latestAuth.current;
       const attempted = signed.billingReady ? snapshot.pendingOrders.filter(o => !o.ownerId || o.ownerId === signed.account?.id) : [];
       if (attempted.length) flush(attempted).then(left => set(cur => ({ pendingOrders: mergePending(cur.pendingOrders, attempted, left) }))).catch(() => {});
@@ -51,6 +59,26 @@ function Boot() {
   const [fontsLoaded] = useFonts({ Fraunces_500Medium, Fraunces_700Bold, Inter_400Regular, Inter_500Medium, Inter_600SemiBold });
 
   useEffect(() => { if (fontsLoaded && s.loaded) SplashScreen.hideAsync().catch(() => {}); }, [fontsLoaded, s.loaded]);
+
+  // Ads: Remote Config overrides, UMP + ATT, then SDK init. Subscribers never load or show ads.
+  useEffect(() => {
+    if (!s.loaded) return;
+    loadAdRemoteConfig();
+    void loadAdSessionState().then(() => initAds());
+  }, [s.loaded]);
+  useEffect(() => {
+    if (!s.loaded) return;
+    setAdContext({ entitled: s.ent.pro, onboarding: !s.onboarded });
+    preloadInterstitial(s.ent.pro);
+    preloadAppOpen(s.ent.pro);
+  }, [s.loaded, s.ent.pro, s.onboarded]);
+  const coldAppOpenTried = useRef(false);
+  useEffect(() => {
+    if (!s.loaded || !s.onboarded || s.ent.pro || coldAppOpenTried.current) return;
+    coldAppOpenTried.current = true;
+    const timer = setTimeout(() => { void maybeShowAppOpen(); }, 800);
+    return () => clearTimeout(timer);
+  }, [s.loaded, s.onboarded, s.ent.pro]);
 
   // OneSignal starts only with consent required; consent follows the user's tips choice.
   useEffect(() => { if (s.loaded) initPush(s.notif.tips === 'yes'); }, [s.loaded, s.notif.tips]);

@@ -7,12 +7,13 @@ import { reading } from '../../engine/reading';
 import { chaldeanName, lifePath, pythagoreanName } from '../../engine/numerology';
 import { bhagyankWorking, mulankWorking, personalYearWorking } from '../../engine/coreNumbers';
 import { DIGIT_HAVE, DIGIT_MISSING } from '../../content/en';
+import { NativeAdCard } from '../../ads/NativeAdCard';
 import { C, F } from '../../theme';
 
 const STATUS = { complete: 'Complete', partial: 'Partial', empty: 'Open' } as const;
 
 export default function Chart() {
-  const { active } = useStore();
+  const { s, active } = useStore();
   const [lineId, setLineId] = useState<string | null>('thinking');
   if (!active) return null;
   const r = reading(active, new Date());
@@ -99,6 +100,7 @@ export default function Chart() {
         <P size={13}>Two traditional letter charts of the same name, beside your Lo Shu birth numbers. Spelling options stay in the Name Report.</P>
       </Card>
       <P size={13}>{`Missing digits: ${r.missing.join(', ') || 'none'}`}</P>
+      <NativeAdCard entitled={s.ent.pro} historyCount={r.lines.length} />
       <NameReportBanner />
     </Screen>
   );

@@ -47,3 +47,16 @@ export function logPurchaseFail(productId: string, reason?: string) {
     ...(reason ? { reason: reason.slice(0, 100) } : {}),
   });
 }
+
+/** Ad events: ad_banner_impression, ad_interstitial_shown, ad_reward_earned, ad_app_open_shown, ... */
+export function trackAdEvent(name: string) {
+  return logAnalyticsEvent(name);
+}
+
+export function trackAdImpressionBanner() {
+  return logAnalyticsEvent('ad_banner_impression');
+}
+
+export function trackAdShownInterstitial() {
+  return logAnalyticsEvent('ad_interstitial_shown');
+}

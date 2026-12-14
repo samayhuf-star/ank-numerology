@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, Eyebrow, H1, Screen, Table, P } from '../../components/ui';
@@ -7,6 +7,9 @@ import { useStore } from '../../store';
 import { reading } from '../../engine/reading';
 import { MONTHS, YEAR_THEME } from '../../content/en';
 import { C, F } from '../../theme';
+import { useRewardUnlock, grantRewardUnlock } from '../../ads/rewardUnlock';
+import { rewardedOfferAvailable, showRewardedAd } from '../../ads/rewarded';
+import { trackAdEvent } from '../../services/analytics';
 import { proFeatureRoute } from '../../logic/paywall';
 
 const r12 = (a: Parameters<typeof reading>[0]) => reading(a, new Date()).months;
@@ -14,9 +17,11 @@ const r12 = (a: Parameters<typeof reading>[0]) => reading(a, new Date()).months;
 export default function Forecast() {
   const router = useRouter();
   const { s, active } = useStore();
+  const unlocked = useRewardUnlock('forecast');
+  const [adMsg, setAdMsg] = useState('');
   if (!active) return null;
   const report = canOpenFullReport(s.paidProfiles, active.id);
-  const open = s.ent.pro || report;
+  const open = s.ent.pro || report || unlocked;
   const forecastGate = proFeatureRoute('forecast', { pro: s.ent.pro, reportForProfile: report, profileCount: s.profiles.length });
   const shown = open ? r12(active) : r12(active).slice(0, 3);
   const year = reading(active, new Date());
@@ -41,7 +46,13 @@ export default function Forecast() {
         </View>
       </Card>
       <Table head={['Month', 'No.', 'Theme']} widths={[1.2, 0.5, 1.6]} rows={shown.map((p) => [`${MONTHS[p.month - 1]} ${p.year}`, p.number, YEAR_THEME[p.number].name])} />
-      {!open && forecastGate ? <Card gold><P muted={false}>The other nine months are part of Ank Pro.</P><Button title="See all 12 months" onPress={() => router.push(forecastGate as '/paywall')} /></Card> : null}
+      {!open && forecastGate ? <Card gold><P muted={false}>The other nine months are part of Ank Pro.</P><Button title="See all 12 months" onPress={() => router.push(forecastGate as '/paywall')} />
+        {rewardedOfferAvailable(s.ent.pro) ? <Button kind="ghost" title="Watch an ad: unlock all 12 months for 24 hours" onPress={async () => {
+          trackAdEvent('ad_reward_offer_tap');
+          const r = await showRewardedAd(s.ent.pro);
+          if (r === 'earned') { await grantRewardUnlock('forecast'); setAdMsg(''); } else setAdMsg(r === 'unavailable' ? 'No ad is available right now. Try again later.' : 'Watch the whole ad to unlock.');
+        }} /> : null}
+        {adMsg ? <P size={13}>{adMsg}</P> : null}</Card> : null}
       <P size={13}>Month numbers follow your Personal Year. They are prompts for reflection, not predictions.</P>
     </Screen>
   );

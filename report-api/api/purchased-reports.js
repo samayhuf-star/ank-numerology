@@ -1,6 +1,6 @@
 // POST /api/purchased-reports — body: { appUserId }
 // Used by "Restore Purchases": returns the profiles whose Complete Report was bought (from the redemption ledger,
-// verified against RevenueCat) so a reinstalled/new device can unlock them again. Also reports unused purchases.
+// verified against the App Store) so a reinstalled/new device can unlock them again. Also reports unused purchases.
 const { listRestorable } = require('../lib/purchases');
 const { requireOwner } = require('../lib/ownership');
 

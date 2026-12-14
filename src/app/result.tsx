@@ -28,7 +28,7 @@ export default function Result() {
   function goNext() {
     if (cards[i]?.grid && shouldPresentAha({ pro: s.ent.pro, seen: s.paywallSeen === true })) {
       void set({ paywallSeen: true });
-      router.push('/paywall?reason=aha');
+      router.push('/paywall?placement=usage&reason=aha');
       return;
     }
     setI(i + 1);

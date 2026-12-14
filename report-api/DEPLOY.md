@@ -4,7 +4,7 @@ This service needs Node 22.18+ (TypeScript stripping), Chrome, Noto fonts, a ver
 
 ## Release safety gate
 
-The report and restore endpoints require a **verified Cloud email session**. A RevenueCat App User ID alone is not authentication. The app now has email-code sign-in, secure session storage, refresh, sign-out and account deletion. Its account UUID is linked through RevenueCat's supported `logIn` flow; report purchase lookups derive identity from Cloud Auth, never a caller-supplied ID. Historical order IDs stay unchanged for retry idempotency.
+The report and restore endpoints require a **verified Cloud email session**. A caller-supplied purchase identity alone is not authentication. The app has email-code sign-in, secure session storage, refresh, sign-out and account deletion. Report purchase lookups use the validated account UUID from Cloud Auth. Historical order IDs stay unchanged for retry idempotency.
 
 Email-code issuance and account deletion functions are prepared in `cloud/`. Sending requires `RESEND_API_KEY` and `ANK_AUTH_FROM` (a verified sender) in Cloud secrets. The sender reserves email/IP/global rate limits atomically and never returns codes to the app. Account deletion validates the session with Cloud Auth before deleting its user. Access and refresh tokens remain in native SecureStore; the web target keeps sessions in memory only.
 
@@ -15,7 +15,7 @@ The report API still requires owner-approved deployment to its durable existing 
 Set values through the host's secret manager or a protected environment file, never source control or chat:
 
 - `RESEND_API_KEY`: the Resend sending secret.
-- `REVENUECAT_SECRET_KEY`: RevenueCat server-side v1 API key.
+- `APPLE_APP_STORE_ISSUER_ID`, `APPLE_APP_STORE_KEY_ID`, `APPLE_APP_STORE_PRIVATE_KEY`: App Store Server API credentials for Name Report verification (or `REPORT_MOCK_PURCHASES` for local tests only).
 - `REPORT_FROM`: verified sender, currently `Ank Numerology <reports@adiology.io>`.
 - `ANK_AUTH_URL`: trusted Cloud base URL. Defaults to the connected Ank project `https://fiwszjxgkxqhhamiftvj.supabase.co`.
 - `ANK_AUTH_PUBLISHABLE_KEY`: that project's public client key (not a service-role key); the connected project's key is the code default.
@@ -25,7 +25,7 @@ Set values through the host's secret manager or a protected environment file, ne
 - `REPORT_MAX_SENDS`: successful deliveries per purchase, default `5`, accepted range `1`–`20`.
 - `REPORT_ALLOW_SANDBOX`: leave enabled for TestFlight. Separate staging and production ledgers if using different sandbox policies.
 
-The server sends the presented bearer token only to its trusted Cloud Auth `/auth/v1/user` endpoint and requires a confirmed, non-anonymous email account. It uses that validated user UUID for RevenueCat lookups. Changing the submitted `appUserId` never grants another account's purchases. Ledger rows are pinned to their first verified owner; later transfers require support review instead of automatically exposing a different owner's profile.
+The server sends the presented bearer token only to its trusted Cloud Auth `/auth/v1/user` endpoint and requires a confirmed, non-anonymous email account. It uses that validated user UUID for App Store purchase lookups. Changing the submitted `appUserId` never grants another account's purchases. Ledger rows are pinned to their first verified owner; later transfers require support review instead of automatically exposing a different owner's profile.
 
 ## Initialize a NEW ledger only
 
@@ -66,7 +66,7 @@ For a brand-new service initialize the volume once with `node init-ledger.js` us
 
 ## App connection and release checks
 
-`EXPO_PUBLIC_API_URL` must be the real HTTPS service base, without `/name-report`; both root and `/api` prefixes are supported for `/health`, `/name-report` and `/purchased-reports`. Rebuild the app after changing its Expo configuration. Do not place Resend, RevenueCat secret keys or private signing keys in Expo public variables.
+`EXPO_PUBLIC_API_URL` must be the real HTTPS service base, without `/name-report`; both root and `/api` prefixes are supported for `/health`, `/name-report` and `/purchased-reports`. Rebuild the app after changing its Expo configuration. Do not place Resend, App Store API private keys or other signing secrets in Expo public variables.
 
 - `/health` returning `ok: true` only proves the process is up. `ready: true` additionally requires email/purchase verification configuration, owner verification configuration and a readable ledger.
 - Try another user's ID, missing/expired/modified tokens, no purchase, a purchase redeemed for another profile, and a corrupt/missing ledger. None should send email or reveal report identities.

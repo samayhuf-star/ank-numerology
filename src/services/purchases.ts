@@ -11,15 +11,18 @@ export const ENT_PRO = 'pro';
 export const ENT_BUYER = 'report_buyer';
 export const OFFERING_NAME_REPORT = 'name_report';
 
-const KEYS = { ios: process.env.EXPO_PUBLIC_RC_IOS_KEY ?? 'appl_zRLFuqSZdmZsDPLrvakpgAPnzfI', android: process.env.EXPO_PUBLIC_RC_ANDROID_KEY ?? 'goog_AErLeQiGkHfNxsCLupBebXnOxCg' /* RevenueCat Play Store app public SDK key */ };
+const KEYS = { ios: process.env.EXPO_PUBLIC_RC_IOS_KEY ?? 'appl_zRLFuqSZdmZsDPLrvakpgAPnzfI', android: process.env.EXPO_PUBLIC_RC_ANDROID_KEY ?? 'goog_AErLeQiGkHfNxsCLupBebXnOxCg', amazon: process.env.EXPO_PUBLIC_RC_AMAZON_KEY ?? 'amzn_TSbdTrgHbyubQvMNQONYgzCYFhR' };
 let configured = false;
 
 export function initPurchases(appUserId?: string) {
-  const apiKey = Platform.OS === 'ios' ? KEYS.ios : KEYS.android;
+  const store = (process.env.EXPO_PUBLIC_STORE ?? '').trim().toLowerCase();
+  const useAmazon = Platform.OS === 'android' && (store === 'amazon' || process.env.EXPO_PUBLIC_USE_AMAZON === 'true');
+  if (Platform.OS === 'android' && (store === 'samsung' || store === 'huawei')) return false;
+  const apiKey = Platform.OS === 'ios' ? KEYS.ios : (useAmazon ? KEYS.amazon : KEYS.android);
   if (!apiKey) return false; // not configured yet (no key in this build)
   if (configured) return true;
   Purchases.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.WARN);
-  Purchases.configure({ apiKey, appUserID: appUserId });
+  Purchases.configure(useAmazon ? { apiKey, appUserID: appUserId, useAmazon: true } : { apiKey, appUserID: appUserId });
   configured = true;
   return true;
 }

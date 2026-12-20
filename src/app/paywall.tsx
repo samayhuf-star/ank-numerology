@@ -8,6 +8,7 @@ import { useAuth } from '../services/auth';
 import { restoreReports } from '../services/restoreReports';
 import { buyPlan, proPlans, purchasesReady, refreshEntitlements, restore, showProPaywall, type ProPlan } from '../services/purchases';
 import { CONFIG } from '../config';
+import { ANDROID_FREE_WITH_ADS } from '../ads';
 import { C, F } from '../theme';
 import {
   BENEFITS, defaultPlan, headlineFor, offersFromStore, planCta, type PlanKey, type PlanOffer, type StorePlan,
@@ -34,11 +35,12 @@ function storePlans(plans: ProPlan[]): StorePlan[] {
 // Two-step Ank Pro paywall. Live prices come from the RevenueCat "default" offering.
 // The Name Report stays a separate consumable. Restore is always available on the pricing step.
 export default function Paywall() {
-  const router = useRouter(); const { s, set } = useStore();
+  const router = useRouter(); const { s, set, isPro } = useStore();
   const auth = useAuth();
   const params = useLocalSearchParams<{ reason?: string | string[] }>();
   const reason = Array.isArray(params.reason) ? params.reason[0] : params.reason;
-  const copy = headlineFor(reason);
+  // Android: every feature is free with ads; Ank Pro only removes the ads.
+  const copy = ANDROID_FREE_WITH_ADS ? { title: 'Remove all ads', body: 'Every feature in Ank is already free on Android. Ank Pro removes every ad: banners, full-screen ads and app-open ads.' } : headlineFor(reason);
   const [step, setStep] = useState<'benefits' | 'pricing'>('benefits');
   const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
@@ -107,9 +109,9 @@ export default function Paywall() {
       </View>
       <H1>{copy.title}</H1>
       <P muted={false}>{copy.body}</P>
-      {s.ent.pro ? <Card gold><P muted={false}>Ank Pro is active on this Apple ID.</P></Card> : null}
+      {isPro ? <Card gold><P muted={false}>{ANDROID_FREE_WITH_ADS ? 'Ank Pro is active. Ads are off.' : 'Ank Pro is active on this Apple ID.'}</P></Card> : null}
       {goalLines(s.onb?.goal) ? <P>{goalLines(s.onb?.goal)!.pro}</P> : null}
-      {BENEFITS.map((b, i) => (
+      {(ANDROID_FREE_WITH_ADS ? [{ title: 'No ads, anywhere', body: 'Pick weekly, monthly, yearly or lifetime. You can keep using the free app with ads any time.' }] : BENEFITS).map((b, i) => (
         <Card key={b.title}>
           <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 12, lineHeight: 16 }}>{`0${i + 1}`}</Text>
           <Text style={{ fontFamily: F.serif, color: C.text, fontSize: 22, lineHeight: 28 }}>{b.title}</Text>
@@ -124,7 +126,7 @@ export default function Paywall() {
       <View style={{ gap: 10 }}>
         {busy ? <ActivityIndicator color={C.gold} /> : null}
         <Button title={cta} disabled={busy || !ready} onPress={chosenPkg ? buy : openStore} />
-        <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>Cancel anytime in your App Store subscription settings.</Text>
+        <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>{ANDROID_FREE_WITH_ADS ? 'Cancel anytime in your Google Play subscription settings.' : 'Cancel anytime in your App Store subscription settings.'}</Text>
         <Button kind="ghost" title="Restore Purchases" disabled={busy} onPress={doRestore} />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, flexWrap: 'wrap' }}>
           <Pressable accessibilityRole="link" onPress={() => Linking.openURL(CONFIG.privacyUrl)}><Text style={{ fontFamily: F.sansMed, color: C.goldSoft, fontSize: 13, lineHeight: 18 }}>Privacy Policy</Text></Pressable>
@@ -138,7 +140,7 @@ export default function Paywall() {
       </View>
       <Eyebrow>Ank Pro</Eyebrow>
       <H1>Choose a plan</H1>
-      <P>Prices and any free trial come from the App Store for your region. Yearly is selected.</P>
+      <P>Prices and any free trial come from the {ANDROID_FREE_WITH_ADS ? 'Play Store' : 'App Store'} for your region. Yearly is selected.</P>
       {msg ? <Text accessibilityRole="alert" style={{ color: C.muted, fontFamily: F.sans, lineHeight: 20 }}>{msg}</Text> : null}
       {!ready ? <ActivityIndicator color={C.gold} /> : offers.map((p) => {
         const on = p.key === pick;

@@ -8,6 +8,7 @@ import { LANGUAGES } from '../i18n/languages';
 import { coverage } from '../i18n';
 import { requestPermission, cancelAllReminders } from '../services/notifications';
 import { CONFIG } from '../config';
+import { ANDROID_FREE_WITH_ADS } from '../ads';
 import { C, F } from '../theme';
 
 export default function Settings() {
@@ -70,7 +71,7 @@ export default function Settings() {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{LANGUAGES.map((l) => <Chip key={l.code} label={l.native} on={s.language === l.code} onPress={() => set({ language: l.code })} />)}</View>
       {coverage(s.language) < 1 ? <Text style={{ color: C.muted, fontSize: 12, lineHeight: 17, fontFamily: F.sans }}>App screens for this language are still being translated and show in English for now. You can still order your Name Report in it where available.</Text> : null}
       <P size={12}>Right-to-left languages apply fully after you restart the app.</P>
-      <Button kind="ghost" title="Ank Pro and Restore Purchases" onPress={() => router.push('/paywall')} />
+      <Button kind="ghost" title={ANDROID_FREE_WITH_ADS ? 'Remove ads (Ank Pro) and Restore Purchases' : 'Ank Pro and Restore Purchases'} onPress={() => router.push('/paywall')} />
       <Button kind="ghost" title="Privacy Policy" onPress={() => Linking.openURL(CONFIG.privacyUrl)} />
       <Button kind="ghost" title="Terms of Use" onPress={() => Linking.openURL(CONFIG.termsUrl)} />
       <Button kind="ghost" title="Contact support" onPress={() => Linking.openURL(`mailto:${CONFIG.supportEmail}`)} />

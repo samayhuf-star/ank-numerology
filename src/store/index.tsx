@@ -8,6 +8,7 @@ import { createSaveQueue } from '../logic/persistence';
 import { C, F } from '../theme';
 import { CONFIG } from '../config';
 import { DEFAULT_REMINDERS, normalizeNotif, type ReminderPrefs } from '../services/reminders';
+import { ANDROID_FREE_WITH_ADS } from '../ads';
 
 export type Profile = { id: string; name: string; day: number; month: number; year: number };
 export type Notif = ReminderPrefs;
@@ -35,7 +36,8 @@ const initial: State = {
   usage: newUsage(), ent: { reportBuyer: false, pro: false }, paidProfiles: [], unusedReports: 0,
   notif: DEFAULT_REMINDERS, startDay: 0, lastOpenDay: 0, email: '', pendingOrders: [],
 };
-type Ctx = { s: State; set: (p: Partial<State> | ((s: State) => Partial<State>)) => Promise<boolean>; active: Profile | null };
+/** isPro is the REAL Pro entitlement (stops ads on Android). On Android s.ent is widened in the view so every feature stays free. */
+type Ctx = { s: State; set: (p: Partial<State> | ((s: State) => Partial<State>)) => Promise<boolean>; active: Profile | null; isPro: boolean };
 const StoreCtx = createContext<Ctx | null>(null);
 
 function decode(raw: string | null): State {
@@ -74,13 +76,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return save(next);
   }, [save]);
   const active = useMemo(() => s.profiles.find(p => p.id === s.activeId) ?? s.profiles[0] ?? null, [s.profiles, s.activeId]);
+  // Android is free with ads: every feature is usable in the view only (nothing extra is persisted); the real Pro entitlement (isPro) still removes the ads. iOS is unchanged.
+  const view = useMemo<State>(() => ANDROID_FREE_WITH_ADS ? { ...s, ent: { pro: true, reportBuyer: true }, paidProfiles: [...new Set([...s.paidProfiles, ...s.profiles.map(p => p.id)])] } : s, [s]);
   if (loadError) return <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center', padding: 28, gap: 16 }}>
     <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 24 }}>Your saved profiles are protected</Text>
     <Text style={{ fontFamily: F.sans, color: C.muted }}>We couldn’t load your history. Nothing has been replaced. Please retry before reinstalling.</Text>
     <Pressable accessibilityRole="button" onPress={() => { void load(); }} style={{ paddingVertical: 14 }}><Text style={{ color: C.gold }}>Try again</Text></Pressable>
     <Pressable accessibilityRole="button" onPress={() => { void Linking.openURL(`mailto:${CONFIG.supportEmail}`); }} style={{ paddingVertical: 14 }}><Text style={{ color: C.gold }}>Contact support</Text></Pressable>
   </View>;
-  return <StoreCtx.Provider value={{ s, set, active }}>
+  return <StoreCtx.Provider value={{ s: view, set, active, isPro: s.ent.pro }}>
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {saveError && <View style={{ padding: 18, paddingTop: 56, borderBottomColor: C.warn, borderBottomWidth: 1 }}>
         <Text accessibilityRole="alert" style={{ fontFamily: F.sans, color: C.warn }}>Changes aren’t saved yet. Keep Ank open and retry.</Text>

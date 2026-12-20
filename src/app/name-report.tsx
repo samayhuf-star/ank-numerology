@@ -12,6 +12,7 @@ import { CONFIG } from '../config';
 import { C, F } from '../theme';
 import { View } from 'react-native';
 import { useReportPrice } from '../components/ReportBlocks';
+import { ANDROID_FREE_WITH_ADS } from '../ads';
 
 export default function NameReport() {
   const router = useRouter(); const { s, set, active } = useStore();
@@ -25,6 +26,11 @@ export default function NameReport() {
   const [recipient, setRecipient] = useState(email);
   const pending = s.pendingOrders.find(o => o.profile.id === active?.id);
   if (!active) return null;
+  // Android is free with ads: the Complete Report is already unlocked in the app, so there is nothing to buy or email.
+  if (ANDROID_FREE_WITH_ADS) return (
+    <Screen><H1>Included free on Android</H1><P>Your Complete Report and Name Report pages are unlocked in the app at no cost.</P>
+      <Button title="Open my Complete Report" onPress={() => router.replace('/future-report')} />
+      <Button kind="ghost" title="Back" onPress={() => router.back()} /></Screen>);
 
   async function pay() {
     if (inFlight.current || !active) return;

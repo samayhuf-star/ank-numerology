@@ -15,7 +15,7 @@ import { C, F } from '../theme';
 // The last card is the offer. Paid users go straight to their Complete Report.
 export default function Result() {
   const router = useRouter();
-  const { s, set, active } = useStore();
+  const { s, set, active, isPro } = useStore();
   const [i, setI] = useState(0);
   const now = useMemo(() => new Date(), []);
   const price = useReportPrice();
@@ -26,7 +26,7 @@ export default function Result() {
   const r = reading(active, now);
   const unlock = () => router.push('/name-report');
   function goNext() {
-    if (cards[i]?.grid && shouldPresentAha({ pro: s.ent.pro, seen: s.paywallSeen === true })) {
+    if (cards[i]?.grid && shouldPresentAha({ pro: isPro, seen: s.paywallSeen === true })) {
       void set({ paywallSeen: true });
       router.push('/paywall?reason=aha');
       return;

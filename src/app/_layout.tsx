@@ -5,7 +5,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import * as Notifications from 'expo-notifications';
 import { useFonts, Fraunces_500Medium, Fraunces_700Bold } from '@expo-google-fonts/fraunces';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
-import { AppState, I18nManager } from 'react-native';
+import { AppState, I18nManager, View } from 'react-native';
+import { ANDROID_FREE_WITH_ADS, BannerSlot, initAds, setAdsHidden, shouldHideAds } from '../ads';
 import { StoreProvider, useStore } from '../store';
 import { AuthProvider, useAuth } from '../services/auth';
 import { initPurchases, refreshEntitlements } from '../services/purchases';
@@ -21,7 +22,7 @@ import { C } from '../theme';
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Boot() {
-  const { s, set, active } = useStore();
+  const { s, set, active, isPro } = useStore();
   const auth = useAuth();
   const router = useRouter();
   const latest = useRef(s);
@@ -46,6 +47,8 @@ function Boot() {
 
   // OneSignal starts only with consent required; consent follows the user's tips choice.
   useEffect(() => { if (s.loaded) initPush(s.notif.tips === 'yes'); }, [s.loaded, s.notif.tips]);
+  useEffect(() => { if (s.loaded && ANDROID_FREE_WITH_ADS) initAds(); }, [s.loaded]);
+  useEffect(() => { setAdsHidden(shouldHideAds(isPro)); }, [isPro]); // real Pro stops every ad at once
 
   // Right-to-left languages (Urdu, Sindhi). Takes effect on next launch on native.
   useEffect(() => {
@@ -92,7 +95,10 @@ function Boot() {
   return (
     <>
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />
+      <View style={{ flex: 1, backgroundColor: C.bg }}>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg } }} />
+        {s.onboarded ? <BannerSlot /> : null}
+      </View>
     </>
   );
 }

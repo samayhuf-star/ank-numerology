@@ -1,6 +1,7 @@
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { AndroidImportance, IosAuthorizationStatus } from 'expo-notifications';
+import { IosAuthorizationStatus } from 'expo-notifications';
+import { ensureChannel } from './notificationChannel';
 import { buildReminderPlan } from './reminders.ts';
 import type { State, Profile } from '../store';
 
@@ -10,13 +11,8 @@ Notifications.setNotificationHandler({
 
 const CHANNEL = 'daily';
 
-export async function ensureChannel() {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Numerology reminders', importance: AndroidImportance.DEFAULT });
-  }
-}
 export async function requestPermission(): Promise<boolean> {
-  await ensureChannel();
+  await ensureChannel(CHANNEL);
   const cur = await Notifications.getPermissionsAsync();
   if (cur.granted || cur.ios?.status === IosAuthorizationStatus.AUTHORIZED) return true;
   const r = await Notifications.requestPermissionsAsync({ ios: { allowAlert: true, allowBadge: false, allowSound: true } });

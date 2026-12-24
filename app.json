@@ -20,7 +20,7 @@
       "entitlements": {
         "aps-environment": "production"
       },
-      "buildNumber": "21",
+      "buildNumber": "22",
       "googleServicesFile": "./GoogleService-Info.plist",
       "privacyManifests": {
         "NSPrivacyTracking": true,

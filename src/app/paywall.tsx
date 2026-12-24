@@ -121,7 +121,7 @@ export default function Paywall() {
     }
   }, [initialSelect]);
 
-  useEffect(() => { void loadCatalog(); }, [loadCatalog]);
+  useEffect(() => { void Promise.resolve().then(loadCatalog); }, [loadCatalog]);
 
   useEffect(() => {
     if (viewed.current) return;

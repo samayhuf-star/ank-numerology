@@ -225,7 +225,7 @@ export default function Onboarding() {
       body = (
         <>
           <H1>{name.trim() ? `You're all set, ${name.trim().split(/\s+/)[0]}.` : "You're all set."}</H1>
-          <P>Your chart is ready. Let's take a look.</P>
+          <P>{"Your chart is ready. Let's take a look."}</P>
           <Card gold>
             <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 16, lineHeight: 22 }}>{name.trim()}</Text>
             <P muted={false}>{`Born ${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}/${year}`}</P>

@@ -39,3 +39,7 @@ All IDs in `admob.config.js` are Google TEST IDs (iOS app id `ca-app-pub-3940256
 - Real AdMob units, App Store Connect product/IAP confirmation, and `eas credentials` for the NSE/App Group are still needed.
 - Native ad uses a simple in-app styled card; banner only on Today tab.
 - Privacy policy/nutrition labels should be updated for ads/ATT.
+
+## Build 22 (1.0.3)
+- Merged to `main`. Android ad IDs, package settings, permissions and channel code no longer ship in the iPhone app (`src/ads/units*.ts`, `src/services/notificationChannel*.ts`, `plugins/withoutOtherPlatform.js`).
+- Rating prompt after the first reading (from `aso/metadata-2026-11-27`); report prices come from the store instead of a fixed $9.99.

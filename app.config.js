@@ -74,15 +74,17 @@ function stripFirebasePlugins(plugins) {
 
 /** @type {import('expo/config').ExpoConfig} */
 module.exports = () => {
+  // True on EAS iPhone builds and in Xcode's own config step.
+  const iosBuild = process.env.EAS_BUILD_PLATFORM === 'ios' || /^iphone/.test(process.env.PLATFORM_NAME ?? '');
   const plugins = stripFirebasePlugins([...appJson.expo.plugins]);
   if (hasFirebase) {
     plugins.push('@react-native-firebase/app', '@react-native-firebase/analytics');
   }
-  // AdMob: app IDs come from admob.config.js (Google TEST IDs until real units exist).
+  // AdMob: app IDs come from admob.config.js.
   plugins.push([
     'react-native-google-mobile-ads',
     {
-      androidAppId: admob.androidAppId,
+      ...(iosBuild ? {} : { androidAppId: admob.androidAppId }),
       iosAppId: admob.iosAppId,
       delayAppMeasurementInit: true,
       userTrackingUsageDescription: ATT_USAGE,
@@ -94,8 +96,12 @@ module.exports = () => {
   const ios = { ...appJson.expo.ios };
   if (!hasFirebase) delete ios.googleServicesFile;
 
+  if (iosBuild) plugins.push('./plugins/withoutOtherPlatform');
+  const { android, ...shared } = appJson.expo;
+
   return {
-    ...appJson.expo,
+    ...shared,
+    ...(iosBuild ? { platforms: ['ios'] } : { android }),
     plugins,
     ios,
     extra: {

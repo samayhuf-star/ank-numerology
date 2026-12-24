@@ -28,7 +28,7 @@ export function copyFor(angle: Angle, c: NudgeContext): { title: string; body: s
     case 'nameCheck': return { title: 'Is your name working for you?', body: 'See spelling options and which number each one gives.' };
     case 'forecast': return { title: `Next month is a ${c.nextMonthNumber} month`, body: 'Check your name against the year ahead in the Name Report.' };
     case 'languages': return { title: 'Your Name Report, your language', body: 'Comes in English, Hindi, Tamil, German, French and 20 more languages.' };
-    case 'value': return { title: 'One price, yours for good', body: 'The Name Report is $9.99 once, and includes 5 free checks every day for life.' };
+    case 'value': return { title: 'One price, yours for good', body: 'The Name Report is a one-time purchase, and includes 5 free checks every day for life.' };
     case 'luckyColour': return { title: `Your colour today: ${c.luckyColour}`, body: 'The Name Report also checks your name against your lucky numbers.' };
     case 'arrow': return { title: 'What does your name add to your grid?', body: 'See which Lo Shu lines your name number makes stronger.' };
     case 'routinePlan': return { title: 'How to start a new spelling', body: 'Step by step: signature, documents and everyday use.' };

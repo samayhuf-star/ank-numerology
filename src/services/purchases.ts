@@ -198,7 +198,7 @@ async function purchaseSku(sku: string, options?: { withTrial?: boolean }): Prom
   try {
     const type = productKind(sku);
     const request: Parameters<typeof requestPurchase>[0] = {
-      request: { apple: { sku }, google: { skus: [sku] } },
+      request: { apple: { sku } },
       type,
     };
     if (options?.withTrial && type === 'subs' && subscriptionGroupId) {

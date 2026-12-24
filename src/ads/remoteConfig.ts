@@ -1,30 +1,25 @@
 import { Platform } from 'react-native';
 import { TestIds } from 'react-native-google-mobile-ads';
 import { DEFAULT_AD_CAPS, type AdCaps } from '../logic/adGate';
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const ADMOB = require('../../admob.config.js') as Record<string, string>;
+import { DEFAULT_UNITS } from './units';
 
 /**
  * Ad unit IDs and frequency caps, overridable via Firebase Remote Config.
- * Code defaults (admob.config.js + DEFAULT_AD_CAPS) are the fallback whenever
+ * Code defaults (units.ts + DEFAULT_AD_CAPS) are the fallback whenever
  * Remote Config is unavailable, not yet fetched, or holds an invalid value.
  *
- * Remote Config keys (all strings):
- *   admob_ios_banner_unit_id, admob_android_banner_unit_id,
- *   admob_ios_interstitial_unit_id, admob_android_interstitial_unit_id,
- *   admob_ios_rewarded_unit_id, admob_android_rewarded_unit_id,
- *   admob_ios_native_unit_id, admob_android_native_unit_id,
- *   admob_ios_app_open_unit_id, admob_android_app_open_unit_id,
+ * Remote Config keys (all strings), where <os> is the running platform:
+ *   admob_<os>_banner_unit_id, admob_<os>_interstitial_unit_id, admob_<os>_rewarded_unit_id,
+ *   admob_<os>_native_unit_id, admob_<os>_app_open_unit_id,
  *   admob_fullscreen_min_interval_ms, admob_fullscreen_max_per_session,
  *   admob_post_paywall_quiet_ms, admob_reward_unlock_hours
  */
 
 export type AdFormat = 'banner' | 'interstitial' | 'rewarded' | 'native' | 'app_open';
 const FORMATS: AdFormat[] = ['banner', 'interstitial', 'rewarded', 'native', 'app_open'];
-const PLATFORMS = ['ios', 'android'] as const;
 
-export function unitKey(platform: 'ios' | 'android', format: AdFormat): string {
-  return `admob_${platform}_${format}_unit_id`;
+export function unitKey(format: AdFormat): string {
+  return `admob_${Platform.OS}_${format}_unit_id`;
 }
 
 const CAP_KEYS = {
@@ -34,14 +29,9 @@ const CAP_KEYS = {
   rewardUnlockHours: 'admob_reward_unlock_hours',
 } as const;
 
-function defaultUnit(platform: 'ios' | 'android', format: AdFormat): string {
-  const name = format === 'app_open' ? 'AppOpen' : format[0].toUpperCase() + format.slice(1);
-  return ADMOB[`${platform}${name}UnitId`] ?? '';
-}
-
 function defaults(): Record<string, string | number> {
   const d: Record<string, string | number> = {};
-  for (const p of PLATFORMS) for (const f of FORMATS) d[unitKey(p, f)] = defaultUnit(p, f);
+  for (const f of FORMATS) d[unitKey(f)] = DEFAULT_UNITS[f];
   d[CAP_KEYS.fullscreenMinIntervalMs] = DEFAULT_AD_CAPS.fullscreenMinIntervalMs;
   d[CAP_KEYS.fullscreenMaxPerSession] = DEFAULT_AD_CAPS.fullscreenMaxPerSession;
   d[CAP_KEYS.postPaywallQuietMs] = DEFAULT_AD_CAPS.postPaywallQuietMs;
@@ -55,10 +45,6 @@ let started = false;
 const listeners = new Set<() => void>();
 
 const UNIT_RE = /^ca-app-pub-\d{16}\/\d{10}$/;
-
-function platform(): 'ios' | 'android' {
-  return Platform.OS === 'android' ? 'android' : 'ios';
-}
 
 const GOOGLE_TEST_UNIT: Record<AdFormat, string> = {
   banner: TestIds.ADAPTIVE_BANNER || TestIds.BANNER,
@@ -74,8 +60,8 @@ export function adUnitId(format: AdFormat): string {
     const test = GOOGLE_TEST_UNIT[format];
     if (test) return test;
   }
-  const fallback = defaultUnit(platform(), format);
-  const remote = overrides[unitKey(platform(), format)]?.trim();
+  const fallback = DEFAULT_UNITS[format];
+  const remote = overrides[unitKey(format)]?.trim();
   return remote && UNIT_RE.test(remote) ? remote : fallback;
 }
 

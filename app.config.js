@@ -62,7 +62,8 @@ const ATT_USAGE =
   'Ank uses this identifier to show you more relevant ads. You can decline and still use the app; ads may be less personalized.';
 
 
-const googleServicesPlist = path.join(__dirname, 'GoogleService-Info.plist');
+// Cloud builds from GitHub get the (gitignored) file from the EAS file variable GOOGLE_SERVICE_INFO_PLIST.
+const googleServicesPlist = process.env.GOOGLE_SERVICE_INFO_PLIST || path.join(__dirname, 'GoogleService-Info.plist');
 const hasFirebase = fs.existsSync(googleServicesPlist);
 
 function stripFirebasePlugins(plugins) {
@@ -94,7 +95,8 @@ module.exports = () => {
   plugins.push(['expo-tracking-transparency', { userTrackingPermission: ATT_USAGE }]);
 
   const ios = { ...appJson.expo.ios };
-  if (!hasFirebase) delete ios.googleServicesFile;
+  if (hasFirebase) ios.googleServicesFile = googleServicesPlist;
+  else delete ios.googleServicesFile;
 
   if (iosBuild) plugins.push('./plugins/withoutOtherPlatform');
   const { android, ...shared } = appJson.expo;

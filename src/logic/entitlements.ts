@@ -1,3 +1,4 @@
+const ANDROID_FREE_WITH_ADS = (globalThis as { __ANDROID_FREE_WITH_ADS__?: boolean }).__ANDROID_FREE_WITH_ADS__ === true;
 // Check limits. Pure functions so every rule can be tested.
 // Free: 1 check, ever. Name Report buyer: 5 checks a day, for life. Pro: unlimited.
 export const FREE_CHECKS = 1;
@@ -15,7 +16,7 @@ function rolled(u: Usage, day: number): Usage { return u.day === day ? u : { ...
 
 export function canCheck(e: Entitlements, usage: Usage, day: number): CheckResult {
   const u = rolled(usage, day);
-  if (e.pro) return { allowed: true, plan: 'pro', remaining: null };
+  if (e.pro || ANDROID_FREE_WITH_ADS) return { allowed: true, plan: 'pro', remaining: null };
   if (e.reportBuyer) {
     return u.today < BUYER_DAILY_CHECKS
       ? { allowed: true, plan: 'buyer', remaining: BUYER_DAILY_CHECKS - u.today }
@@ -40,4 +41,4 @@ export function recordCheck(e: Entitlements, usage: Usage, day: number): Usage {
 export const canOpenNameReport = (paidProfileIds: string[], profileId: string) => paidProfileIds.includes(profileId);
 
 /** The Complete Report (Name Match + Future) opens only with the one-time purchase for that profile. Ank Pro does not include it. */
-export const canOpenFullReport = (paidProfileIds: string[], profileId: string) => paidProfileIds.includes(profileId);
+export const canOpenFullReport = (paidProfileIds: string[], profileId: string) => ANDROID_FREE_WITH_ADS || paidProfileIds.includes(profileId);

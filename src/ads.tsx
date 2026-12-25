@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { AppState, Platform, View } from 'react-native';
 
 /** Android is free with ads: every feature is unlocked and no purchase UI is shown. iOS is unchanged (paywall + subscriptions). */
-export const ANDROID_FREE_WITH_ADS = Platform.OS === 'android';
+import { ANDROID_FREE_WITH_ADS } from './androidFree';
+export { ANDROID_FREE_WITH_ADS };
 
 /** Feature unlock and ad-gating are separate. Android: every feature is free (hasAllFeatures), ads show until the user buys Pro (shouldHideAds). iOS never shows ads. */
 export const hasAllFeatures = (isPro: boolean): boolean => ANDROID_FREE_WITH_ADS || isPro;

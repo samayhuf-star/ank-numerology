@@ -1,3 +1,4 @@
+const ANDROID_FREE_WITH_ADS = (globalThis as { __ANDROID_FREE_WITH_ADS__?: boolean }).__ANDROID_FREE_WITH_ADS__ === true;
 // Paywall steps, prices, and which locked actions open Ank Pro. Pure: no store, no RevenueCat.
 export const PAYWALL_STEPS = ['benefits', 'pricing'] as const;
 export type PaywallStep = (typeof PAYWALL_STEPS)[number];
@@ -51,12 +52,30 @@ export function savingsLabel(annual: number, weekly: number): string | null {
   return pct >= 1 ? `Save ${pct}%` : null;
 }
 
+/** StoreKit intro trial applies to yearly only; lifetime uses an app-side trial (see paywall screen). */
+export function trialForPlan(key: PlanKey, intro: IntroOffer): { hasTrial: boolean; trialLabel: string | null } {
+  if (key !== 'annual') return { hasTrial: false, trialLabel: null };
+  return trialFromIntro(intro);
+}
+
+export const LIFETIME_APP_TRIAL_LABEL = '7 days free, then $39.99 one-time';
+
+export function lifetimePlanWithAppTrial(
+  offers: PlanOffer[],
+  options: { eligible: boolean },
+): PlanOffer[] {
+  if (!options.eligible) return offers;
+  return offers.map((o) => (o.key === 'lifetime'
+    ? { ...o, hasTrial: true, trialLabel: LIFETIME_APP_TRIAL_LABEL }
+    : o));
+}
+
 export function fallbackOffers(): PlanOffer[] {
   const savings = savingsLabel(FALLBACK_AMOUNTS.annual, FALLBACK_AMOUNTS.weekly);
   return [
     { key: 'annual', label: 'Yearly', price: '$29.99', period: PERIOD.annual, hasTrial: true, trialLabel: '7-day free trial', bestValue: true, savings },
-    { key: 'weekly', label: 'Weekly', price: '$2.99', period: PERIOD.weekly, hasTrial: true, trialLabel: '7-day free trial', bestValue: false, savings: null },
-    { key: 'monthly', label: 'Monthly', price: '$5.99', period: PERIOD.monthly, hasTrial: true, trialLabel: '7-day free trial', bestValue: false, savings: null },
+    { key: 'weekly', label: 'Weekly', price: '$2.99', period: PERIOD.weekly, hasTrial: false, trialLabel: null, bestValue: false, savings: null },
+    { key: 'monthly', label: 'Monthly', price: '$5.99', period: PERIOD.monthly, hasTrial: false, trialLabel: null, bestValue: false, savings: null },
     { key: 'lifetime', label: 'Lifetime', price: '$39.99', period: PERIOD.lifetime, hasTrial: false, trialLabel: null, bestValue: false, savings: null },
   ];
 }
@@ -70,7 +89,7 @@ export function offersFromStore(plans: StorePlan[]): PlanOffer[] {
   return PLAN_DISPLAY_ORDER.flatMap((key) => {
     const plan = byKey.get(key);
     if (!plan) return [];
-    const trial = trialFromIntro(plan.intro);
+    const trial = trialForPlan(key, plan.intro);
     return [{
       key, label: plan.label, price: plan.price, period: PERIOD[key],
       hasTrial: trial.hasTrial, trialLabel: trial.trialLabel,
@@ -86,6 +105,7 @@ export function defaultPlan(offers: PlanOffer[]): PlanKey {
 export function planCta(offer: Pick<PlanOffer, 'key' | 'hasTrial'> | undefined, ready: boolean): string {
   if (!ready) return 'Loading plans';
   if (!offer) return 'See Pro plans';
+  if (offer.key === 'lifetime' && offer.hasTrial) return 'Start 7-day free trial';
   if (offer.hasTrial) return 'Start Free Trial';
   if (offer.key === 'annual') return 'Subscribe yearly';
   if (offer.key === 'monthly') return 'Subscribe monthly';
@@ -101,17 +121,18 @@ export function paywallStepAfter(step: PaywallStep, action: 'continue' | 'back' 
 }
 
 export function shouldPresentAha(input: { pro: boolean; seen: boolean }): boolean {
+  if (ANDROID_FREE_WITH_ADS) return false;
   return !input.pro && !input.seen;
 }
 
 export type ProFeature = 'second-profile' | 'forecast' | 'names' | 'best-days';
 
 export function proFeatureRoute(feature: ProFeature, access: { pro: boolean; reportForProfile: boolean; profileCount: number }): string | null {
-  if (access.pro) return null;
-  if (feature === 'second-profile') return access.profileCount >= 1 ? '/paywall?reason=profiles' : null;
-  if (feature === 'forecast') return access.reportForProfile ? null : '/paywall?reason=forecast';
-  if (feature === 'names') return access.reportForProfile ? null : '/paywall?reason=names';
-  return '/paywall?reason=days';
+  if (access.pro || ANDROID_FREE_WITH_ADS) return null;
+  if (feature === 'second-profile') return access.profileCount >= 1 ? '/paywall?placement=usage&reason=profiles' : null;
+  if (feature === 'forecast') return access.reportForProfile ? null : '/paywall?placement=usage&reason=forecast';
+  if (feature === 'names') return access.reportForProfile ? null : '/paywall?placement=usage&reason=names';
+  return '/paywall?placement=usage&reason=days';
 }
 
 export function headlineFor(reason: string | undefined): { title: string; body: string } {

@@ -10,12 +10,13 @@ import { canOpenFullReport } from '../logic/entitlements';
 import { goalLines } from '../logic/goal';
 import { shouldPresentAha } from '../logic/paywall';
 import { C, F } from '../theme';
+import { noteSuccess } from '../lib/reviewPrompt';
 
 // The free reading is a short guided flow: one idea per card, the working shown, and a pitch under each card.
 // The last card is the offer. Paid users go straight to their Complete Report.
 export default function Result() {
   const router = useRouter();
-  const { s, set, active, isPro } = useStore();
+  const { s, set, active } = useStore();
   const [i, setI] = useState(0);
   const now = useMemo(() => new Date(), []);
   const price = useReportPrice();
@@ -26,9 +27,9 @@ export default function Result() {
   const r = reading(active, now);
   const unlock = () => router.push('/name-report');
   function goNext() {
-    if (cards[i]?.grid && shouldPresentAha({ pro: isPro, seen: s.paywallSeen === true })) {
+    if (cards[i]?.grid && shouldPresentAha({ pro: s.ent.pro, seen: s.paywallSeen === true })) {
       void set({ paywallSeen: true });
-      router.push('/paywall?reason=aha');
+      router.push('/paywall?placement=usage&reason=aha');
       return;
     }
     setI(i + 1);
@@ -46,7 +47,7 @@ export default function Result() {
       <Card><Text style={{ fontFamily: F.serif, fontSize: 30, color: C.gold }}>{price}</Text><P size={13}>One payment for this profile. No subscription.</P></Card>
       {open ? <Button title="Open my Complete Report" onPress={() => router.push('/future-report')} /> : <Button title={`Get the Complete Report · ${price}`} onPress={unlock} />}
       <Button kind="ghost" title="Back" onPress={() => setI(i - 1)} />
-      <Button kind="ghost" title="Go to the app" onPress={() => router.replace('/(tabs)/today')} />
+      <Button kind="ghost" title="Go to the app" onPress={() => { void noteSuccess(1); router.replace('/(tabs)/today'); }} />
     </Screen>);
 
   const c = cards[i];

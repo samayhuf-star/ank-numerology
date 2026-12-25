@@ -12,7 +12,7 @@ import { CONFIG } from '../config';
 import { C, F } from '../theme';
 import { View } from 'react-native';
 import { useReportPrice } from '../components/ReportBlocks';
-import { ANDROID_FREE_WITH_ADS } from '../ads';
+import { ANDROID_FREE_WITH_ADS } from '../androidFree';
 
 export default function NameReport() {
   const router = useRouter(); const { s, set, active } = useStore();
@@ -82,7 +82,7 @@ export default function NameReport() {
     <Screen><Eyebrow>Name Report</Eyebrow><H1>Is your name helping your numbers?</H1>
       <Card gold>{['Part 1, Name Match: your name worked out letter by letter and compared with your birth numbers, with spelling options', 'Part 2, Future Report: your past, this year, each month and the next five years', 'Career, money, love and health, with a 30-day plan', 'Lucky dates, phone, house and vehicle numbers', 'Opens in the app and is emailed as a PDF in the language you choose'].map((x) => <P key={x} muted={false}>{`• ${x}`}</P>)}</Card>
       <Card><P muted={false}>{`${price}, once for this profile. You also get 5 free name checks every day for life.`}</P></Card>
-      {pending && <Card><P muted={false}>You have a saved order for this profile. Delivery retries won’t start another purchase.</P><Button title="Check or retry this order" onPress={() => setStep('email')} /><Button kind="ghost" title="Restore purchases" onPress={() => router.push('/paywall')} /></Card>}
+      {pending && <Card><P muted={false}>You have a saved order for this profile. Delivery retries won’t start another purchase.</P><Button title="Check or retry this order" onPress={() => setStep('email')} /><Button kind="ghost" title="Restore purchases" onPress={() => router.push('/paywall?placement=settings')} /></Card>}
       <Button title={`Choose language · ${price}`} onPress={() => setStep('language')} /><Button kind="ghost" title="Not now" onPress={() => router.back()} /></Screen>);
   if (step === 'language') {
     const meta = REPORT_LANGS.find((l) => l.code === lang);
@@ -102,8 +102,8 @@ export default function NameReport() {
       <Chip label={t(s.language, 'report.tips')} on={tips} onPress={() => setTips(!tips)} />
       <P size={12}>{t(s.language, 'report.privacy')}</P>
       {err ? <Text accessibilityRole="alert" style={{ color: C.warn, fontFamily: F.sans }}>{err}</Text> : null}
-      {busy ? <ActivityIndicator color={C.gold} /> : <Button title={pending || s.paidProfiles.includes(active.id) ? 'Retry email delivery — no new charge' : t(s.language, 'report.pay')} disabled={!pending && !validEmail(email)} onPress={pay} />}
-      <Button kind="ghost" title="Restore purchases" onPress={() => router.push('/paywall')} />
+      {busy ? <ActivityIndicator color={C.gold} /> : <Button title={pending || s.paidProfiles.includes(active.id) ? 'Retry email delivery — no new charge' : t(s.language, 'report.pay', { price })} disabled={!pending && !validEmail(email)} onPress={pay} />}
+      <Button kind="ghost" title="Restore purchases" onPress={() => router.push('/paywall?placement=settings')} />
       <Button kind="ghost" title="Contact support" onPress={() => Linking.openURL(`mailto:${CONFIG.supportEmail}`)} />
       <Button kind="ghost" title="Terms of use" onPress={() => Linking.openURL(CONFIG.termsUrl)} />
       <Button kind="ghost" title="Privacy policy" onPress={() => Linking.openURL(CONFIG.privacyUrl)} /></Screen>);

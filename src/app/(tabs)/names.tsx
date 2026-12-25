@@ -8,7 +8,7 @@ import { nameReport, checkSpelling } from '../../engine/nameReport';
 import { canCheck, recordCheck } from '../../logic/entitlements';
 import { daysIndex } from '../../engine/cycles';
 import { C, F } from '../../theme';
-import { maybeShowInterstitial } from '../../ads';
+import { maybeShowInterstitial } from '../../ads/interstitial';
 import { proFeatureRoute } from '../../logic/paywall';
 import { nameComparison, type NameComparison } from '../../engine/nameLetters';
 
@@ -32,7 +32,7 @@ export default function Names() {
   function run() {
     if (!gate.allowed) { router.push('/limit'); return; }
     setOut(checkSpelling(spell, active!.day, active!.month, active!.year));
-    set({ usage: recordCheck(s.ent, s.usage, today) }); maybeShowInterstitial();
+    set({ usage: recordCheck(s.ent, s.usage, today) }); maybeShowInterstitial(s.ent.pro);
   }
   const current = nameComparison(base.current.spelling);
   const tried = out ? nameComparison(out.spelling) : null;

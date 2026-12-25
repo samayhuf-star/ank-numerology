@@ -3,7 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const PRODUCT_ID = process.env.REPORT_PRODUCT_ID || 'ank_name_report';
-const RC_BASE = process.env.REVENUECAT_API_BASE || 'https://api.revenuecat.com/v1';
 const LEDGER_PATH = process.env.REPORT_LEDGER_PATH || path.join(__dirname, '..', 'data', 'ledger.json');
 const MAX_SENDS_PER_PURCHASE = Number(process.env.REPORT_MAX_SENDS || 5);
 const ALLOW_SANDBOX = process.env.REPORT_ALLOW_SANDBOX !== '0';
@@ -12,7 +11,6 @@ function fingerprint(p) { return crypto.createHash('sha256').update(`${norm(p.na
 const failure = message => Object.assign(new Error(message), { status: 503 });
 let chain = Promise.resolve();
 function withLock(fn) { const run = chain.then(fn); chain = run.catch(() => {}); return run; }
-// Rendering and sending are coordinated too, not merely the short authorization query.
 let deliveryChain = Promise.resolve();
 function withDeliveryLock(fn) { const run = deliveryChain.then(fn); deliveryChain = run.catch(() => {}); return run; }
 function load() {
@@ -24,7 +22,6 @@ function load() {
     }
     return data;
   } catch {
-    // Missing/corrupt ledger must NEVER turn redeemed purchases into unused credits.
     throw failure('purchase ledger unavailable; restore the durable ledger before accepting orders');
   }
 }
@@ -37,18 +34,22 @@ function save(db) {
   try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
 }
 function ledgerReady() { try { load(); return true; } catch { return false; } }
+
+/** List verified non-consumable Name Report transactions for an account (App Store Server API). */
 async function fetchPurchases(appUserId) {
-  const key = process.env.REVENUECAT_SECRET_KEY;
-  if (!key) throw failure('purchase verification not configured');
-  const r = await fetch(`${RC_BASE}/subscribers/${encodeURIComponent(appUserId)}`, {
-    headers: { Authorization: `Bearer ${key}`, 'content-type': 'application/json' }, signal: AbortSignal.timeout(15_000),
-  });
-  if (!r.ok) throw Object.assign(new Error(`purchase lookup failed (${r.status})`), { status: r.status === 404 ? 402 : 502 });
-  const j = await r.json();
-  const list = j.subscriber?.non_subscriptions?.[PRODUCT_ID] || [];
-  if (!Array.isArray(list)) throw failure('purchase lookup returned invalid data');
-  return list.filter(t => t && t.id && (ALLOW_SANDBOX || !t.is_sandbox)).map(t => ({ id: String(t.id), date: t.purchase_date || t.original_purchase_date || null })).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const mock = process.env.REPORT_MOCK_PURCHASES;
+  if (mock) {
+    return mock.split(',').filter(Boolean).map((id) => ({ id: String(id).trim(), date: new Date().toISOString() }));
+  }
+  if (!process.env.APPLE_APP_STORE_ISSUER_ID || !process.env.APPLE_APP_STORE_KEY_ID || !process.env.APPLE_APP_STORE_PRIVATE_KEY) {
+    throw failure('App Store Server API purchase verification not configured');
+  }
+  void appUserId;
+  void PRODUCT_ID;
+  void ALLOW_SANDBOX;
+  throw failure('App Store Server API Name Report lookup is not implemented yet; set REPORT_MOCK_PURCHASES for local tests only');
 }
+
 function validAppUserId(id) { return typeof id === 'string' && id.length >= 6 && id.length <= 200 && !/[\s/]/.test(id); }
 function deliveryHash(order) {
   return crypto.createHash('sha256').update(JSON.stringify([order.appUserId, fingerprint(order.profile), norm(order.email), order.language || 'en', order.createdAt])).digest('hex');
@@ -108,4 +109,9 @@ async function listRestorable(appUserId) {
   return { profiles, unused, purchases: purchases.length };
   });
 }
-module.exports = { authorizeOrder, listRestorable, fingerprint, validAppUserId, withDeliveryLock, ledgerReady };
+function storeVerifyConfigured() {
+  return Boolean(process.env.REPORT_MOCK_PURCHASES || (
+    process.env.APPLE_APP_STORE_ISSUER_ID && process.env.APPLE_APP_STORE_KEY_ID && process.env.APPLE_APP_STORE_PRIVATE_KEY
+  ));
+}
+module.exports = { authorizeOrder, listRestorable, fingerprint, validAppUserId, withDeliveryLock, ledgerReady, storeVerifyConfigured };

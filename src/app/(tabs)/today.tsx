@@ -8,6 +8,7 @@ import { reading } from '../../engine/reading';
 import { DAY_GOOD, LUCKY, YEAR_THEME } from '../../content/en';
 import { DAY_START } from '../../content/deep';
 import { monthDays } from '../../engine/chart';
+import { AdBanner } from '../../ads/AdBanner';
 import { t } from '../../i18n';
 import { C, F } from '../../theme';
 import { proFeatureRoute } from '../../logic/paywall';
@@ -72,6 +73,7 @@ export default function Today() {
           <P size={12}>Personal days 1, 3, 5 and 8. A prompt for timing, not a prediction.</P>
         </Card>
       )}
+      <AdBanner entitled={s.ent.pro} />
       <NameReportBanner />
       <Button kind="ghost" title="Open my Future Report" onPress={() => router.push('/future-report')} />
       <Button kind="ghost" title="Settings" onPress={() => router.push('/settings')} />

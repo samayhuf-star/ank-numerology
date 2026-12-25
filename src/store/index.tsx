@@ -8,7 +8,8 @@ import { createSaveQueue } from '../logic/persistence';
 import { C, F } from '../theme';
 import { CONFIG } from '../config';
 import { DEFAULT_REMINDERS, normalizeNotif, type ReminderPrefs } from '../services/reminders';
-import { ANDROID_FREE_WITH_ADS } from '../ads';
+import { isLifetimeTrialPro } from '../services/lifetimeTrial';
+import { refreshEntitlements } from '../services/purchases';
 
 export type Profile = { id: string; name: string; day: number; month: number; year: number };
 export type Notif = ReminderPrefs;
@@ -23,6 +24,10 @@ export type State = {
   accountId?: string; // Pins saved report access to its verified account without changing old saved keys.
   /** The automatic post-reading Ank Pro offer has already been shown. Contextual locks can still open the paywall. */
   paywallSeen?: boolean;
+  /** Calendar day index when we last showed an automatic paywall. */
+  lastPaywallDay?: number;
+  /** Key actions since the last automatic paywall. */
+  actionsSincePaywall?: number;
 };
 export type Order = {
   id: string; appUserId: string; email: string; language: string; profile: Profile; tips: boolean; createdAt: number;
@@ -36,8 +41,7 @@ const initial: State = {
   usage: newUsage(), ent: { reportBuyer: false, pro: false }, paidProfiles: [], unusedReports: 0,
   notif: DEFAULT_REMINDERS, startDay: 0, lastOpenDay: 0, email: '', pendingOrders: [],
 };
-/** isPro is the REAL Pro entitlement (stops ads on Android). On Android s.ent is widened in the view so every feature stays free. */
-type Ctx = { s: State; set: (p: Partial<State> | ((s: State) => Partial<State>)) => Promise<boolean>; active: Profile | null; isPro: boolean };
+type Ctx = { s: State; set: (p: Partial<State> | ((s: State) => Partial<State>)) => Promise<boolean>; active: Profile | null };
 const StoreCtx = createContext<Ctx | null>(null);
 
 function decode(raw: string | null): State {
@@ -63,6 +67,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     writable.current = false;
     try {
       const value = decode(await AsyncStorage.getItem(KEY));
+      const ent = await refreshEntitlements();
+      if (ent) {
+        value.ent = { ...value.ent, pro: ent.pro, reportBuyer: ent.reportBuyer || value.ent.reportBuyer };
+      } else {
+        const trialPro = await isLifetimeTrialPro();
+        value.ent = { ...value.ent, pro: trialPro };
+      }
       current.current = value; setS(value); setLoadError(false); writable.current = true;
     } catch {
       setLoadError(true); await SplashScreen.hideAsync().catch(() => {});
@@ -76,15 +87,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return save(next);
   }, [save]);
   const active = useMemo(() => s.profiles.find(p => p.id === s.activeId) ?? s.profiles[0] ?? null, [s.profiles, s.activeId]);
-  // Android is free with ads: every feature is usable in the view only (nothing extra is persisted); the real Pro entitlement (isPro) still removes the ads. iOS is unchanged.
-  const view = useMemo<State>(() => ANDROID_FREE_WITH_ADS ? { ...s, ent: { pro: true, reportBuyer: true }, paidProfiles: [...new Set([...s.paidProfiles, ...s.profiles.map(p => p.id)])] } : s, [s]);
   if (loadError) return <View style={{ flex: 1, backgroundColor: C.bg, justifyContent: 'center', padding: 28, gap: 16 }}>
     <Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 24 }}>Your saved profiles are protected</Text>
     <Text style={{ fontFamily: F.sans, color: C.muted }}>We couldn’t load your history. Nothing has been replaced. Please retry before reinstalling.</Text>
     <Pressable accessibilityRole="button" onPress={() => { void load(); }} style={{ paddingVertical: 14 }}><Text style={{ color: C.gold }}>Try again</Text></Pressable>
     <Pressable accessibilityRole="button" onPress={() => { void Linking.openURL(`mailto:${CONFIG.supportEmail}`); }} style={{ paddingVertical: 14 }}><Text style={{ color: C.gold }}>Contact support</Text></Pressable>
   </View>;
-  return <StoreCtx.Provider value={{ s: view, set, active, isPro: s.ent.pro }}>
+  return <StoreCtx.Provider value={{ s, set, active }}>
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       {saveError && <View style={{ padding: 18, paddingTop: 56, borderBottomColor: C.warn, borderBottomWidth: 1 }}>
         <Text accessibilityRole="alert" style={{ fontFamily: F.sans, color: C.warn }}>Changes aren’t saved yet. Keep Ank open and retry.</Text>

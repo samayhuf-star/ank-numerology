@@ -163,6 +163,10 @@ try {
       if (JSON.stringify(now.paidProfiles) !== JSON.stringify(state.paidProfiles)) throw new Error('paid reports changed');
     });
   }
+  await step('Today: the free reading button opens the reading', async () => {
+    await page.goto(base + '/today'); await btn('See my free reading').click({ timeout: 12000 });
+    await page.waitForURL(/\/result$/, { timeout: 8000 });
+  });
   await step('damaged saved data: a message is shown and the data is not replaced', async () => {
     await load('{"profiles":"broken"}');
     await page.goto(base + '/'); await btn('Try again', false).first().waitFor({ state: 'visible', timeout: 12000 });

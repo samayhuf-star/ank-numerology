@@ -18,6 +18,7 @@ export type State = {
   onb?: Record<string, string>;
   profiles: Profile[]; activeId: string | null;
   usage: Usage; ent: Entitlements; paidProfiles: string[]; unusedReports: number;
+  paidTransactions?: string[]; // Report payments already used, so a repeated store message cannot unlock a second order.
   notif: Notif; startDay: number; lastOpenDay: number; email: string;
   pendingOrders: Order[];
   accountId?: string; // Pins saved report access to its verified account without changing old saved keys.

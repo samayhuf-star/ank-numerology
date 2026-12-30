@@ -38,6 +38,7 @@ function Boot() {
   const latest = useRef(s);
   const latestAuth = useRef(auth);
   const wasInBackground = useRef(false);
+  const storeAsked = useRef(false); // no consent prompt before we know whether they have Pro
   useEffect(() => { latest.current = s; latestAuth.current = auth; }, [s, auth]);
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => {
@@ -51,8 +52,9 @@ function Boot() {
       const snapshot = latest.current;
       if (state !== 'active' || !wasInBackground.current) return;
       wasInBackground.current = false;
-      if (!snapshot.ent.pro) initAds();
-      if (!snapshot.loaded || !snapshot.onboarded) return;
+      if (!snapshot.loaded) return;
+      if (storeAsked.current && !snapshot.ent.pro) initAds();
+      if (!snapshot.onboarded) return;
       const profile = snapshot.profiles.find(p => p.id === snapshot.activeId) ?? snapshot.profiles[0] ?? null;
       void set({ lastOpenDay: daysIndex(new Date()) });
       reschedule(snapshot, profile).catch(() => {});
@@ -75,13 +77,12 @@ function Boot() {
   const [storeChecked, setStoreChecked] = useState(false);
   useEffect(() => {
     if (!s.loaded) return;
-    setPurchaseHandler(async (productId) => {
-      if (productId === PRODUCT_IDS.nameReport) return set((cur) => confirmPaidOrder(cur));
-      void syncEntitlements(set);
-      return true;
+    setPurchaseHandler(async (productId, transactionId) => {
+      if (productId === PRODUCT_IDS.nameReport) return set((cur) => confirmPaidOrder(cur, transactionId));
+      return (await syncEntitlements(set)).pro !== null; // finish only once the store has answered and Pro is saved
     });
     initPurchases();
-    void syncEntitlements(set).catch(() => {}).then(() => setStoreChecked(true));
+    void syncEntitlements(set).catch(() => {}).then(() => { storeAsked.current = true; setStoreChecked(true); });
     return () => setPurchaseHandler(null);
   }, [s.loaded, set]);
 

@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { LANGUAGES, REPORT_LANGS } from '../i18n/languages';
 import { buyNameReport, getAppUserId } from '../services/purchases';
 import { submitOrder, validEmail, reportServiceReady } from '../services/reportApi';
+import { addTransaction } from '../logic/delivery';
 import { CONFIG } from '../config';
 import { C, F } from '../theme';
 import { useReportPrice, withPrice } from '../components/ReportBlocks';
@@ -31,6 +32,7 @@ export default function NameReport() {
     if (!auth.billingReady) { setErr('Finish connecting your verified account before continuing. No purchase was started.'); return; }
     inFlight.current = true; setErr(''); setBusy(true);
     let order: Order | undefined = pending;
+    let transactionId: string | undefined;
     try {
       const ownerId = await verifiedPurchaseIdentity();
       if (!ownerId) { setErr('Sign in again to continue. You have not been charged.'); return; }
@@ -51,6 +53,7 @@ export default function NameReport() {
             else setErr('Payment could not be confirmed. Restore purchases before trying again; we will not automatically charge twice.');
             return;
           }
+          transactionId = result.transactionId;
         }
       } else if (order.purchaseState === 'awaiting_purchase' && s.unusedReports <= 0 && !s.paidProfiles.includes(order.profile.id)) {
         setErr('This order has an unconfirmed payment. Use Restore Purchases before trying again. No second purchase has been started.'); return;
@@ -60,6 +63,7 @@ export default function NameReport() {
       const saved = await set(cur => ({
         paidProfiles: [...new Set([...cur.paidProfiles, order!.profile.id])],
         unusedReports: Math.max(0, cur.unusedReports - (consumesCredit ? 1 : 0)),
+        paidTransactions: addTransaction(cur.paidTransactions, transactionId),
         ent: { ...cur.ent, reportBuyer: true }, pendingOrders: cur.pendingOrders.map(o => o.id === order!.id ? order! : o),
       }));
       if (!saved) { setErr('Your report purchase is recorded in memory, but the save failed. Keep Ank open and retry saving before delivery. Do not buy again.'); return; }

@@ -5,7 +5,7 @@ import { fakes } from './nativeFakes.ts';
 import { withTimeout } from '../src/logic/startup.ts';
 import { decodeState, freshState } from '../src/logic/savedState.ts';
 import { mergeEntitlements, proAnswer, isPurchased, type Entitlements } from '../src/logic/entitlements.ts';
-import { confirmPaidOrder } from '../src/logic/delivery.ts';
+import { addTransaction, confirmPaidOrder } from '../src/logic/delivery.ts';
 import { applyRestored } from '../src/logic/restore.ts';
 
 const never = () => new Promise<never>(() => {});
@@ -103,8 +103,8 @@ test('only a finished purchase unlocks; empty and pending results do not', async
   iap.requestPurchase = async () => { throw Object.assign(new Error('x'), { code: 'deferred-payment' }); };
   const waiting = await P.buyNameReport('p', 'e');
   assert.ok(!waiting.ok && /waiting for approval/.test(waiting.message ?? ''));
-  iap.requestPurchase = async () => ({ productId: 'ank_name_report', purchaseState: 'purchased' });
-  assert.equal((await P.buyNameReport('p', 'e')).ok, true);
+  iap.requestPurchase = async () => ({ productId: 'ank_name_report', purchaseState: 'purchased', transactionId: 't9' });
+  assert.deepEqual(await P.buyNameReport('p', 'e'), { ok: true, transactionId: 't9' });
 });
 
 test('a payment is saved before it is finished, and one that arrives early is kept', async () => {
@@ -125,10 +125,18 @@ test('a payment that lands after a crash confirms its order once', () => {
   const profile = { id: 'p1', name: 'A', day: 1, month: 1, year: 2000 };
   const order = { id: 'o', appUserId: 'u', email: 'a@b.co', language: 'en', profile, tips: false, createdAt: 5, purchaseState: 'awaiting_purchase' as const };
   const start = { pendingOrders: [order], paidProfiles: [], ent: { pro: false, reportBuyer: false } };
-  const once = confirmPaidOrder(start);
+  const once = confirmPaidOrder(start, 't1');
   assert.equal(once.pendingOrders[0].purchaseState, 'confirmed');
   assert.deepEqual(once.paidProfiles, ['p1']); assert.equal(once.ent.reportBuyer, true);
-  assert.deepEqual(confirmPaidOrder(once), once);
+  assert.deepEqual(confirmPaidOrder(once, 't1'), once);
+});
+
+test('a repeated store message never unlocks a second, unpaid order', () => {
+  const mk = (id: string, createdAt: number, purchaseState: 'awaiting_purchase' | 'confirmed') => ({ id, appUserId: 'u', email: 'a@b.co', language: 'en', profile: { id: `p-${id}`, name: 'A', day: 1, month: 1, year: 2000 }, tips: false, createdAt, purchaseState });
+  // "old" failed and was never paid. "new" was paid, and the screen has already recorded payment t2.
+  const cur = { pendingOrders: [mk('old', 1, 'awaiting_purchase'), mk('new', 2, 'confirmed')], paidProfiles: ['p-new'], paidTransactions: addTransaction([], 't2'), ent: { pro: false, reportBuyer: true } };
+  assert.deepEqual(confirmPaidOrder(cur, 't2'), cur);
+  assert.deepEqual(confirmPaidOrder(cur, 't3').paidProfiles, ['p-new', 'p-old']); // a different payment does count
 });
 
 test('restoring reports keeps profiles and Pro that changed while the server answered', () => {

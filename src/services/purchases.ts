@@ -127,7 +127,7 @@ async function ensureConnection(): Promise<boolean> {
   return connecting;
 }
 
-type PurchaseHandler = (productId: string) => Promise<boolean>;
+type PurchaseHandler = (productId: string, transactionId: string) => Promise<boolean>;
 let onPurchase: PurchaseHandler | null = null;
 let early: Purchase[] = [];
 
@@ -145,7 +145,7 @@ async function handlePurchaseUpdate(purchase: Purchase) {
   if (!onPurchase) { early.push(purchase); return; }
   try {
     // Save first, then finish. An unfinished payment is delivered again on the next launch, so it cannot be lost.
-    if (!(await onPurchase(purchase.productId))) return;
+    if (!(await onPurchase(purchase.productId, purchase.transactionId || purchase.id))) return;
     await finishTransaction({ purchase, isConsumable: purchase.productId === PRODUCT_IDS.nameReport });
     await logPurchaseSuccess(purchase.productId);
   } catch {
@@ -194,7 +194,7 @@ export async function restore(): Promise<{ answer: StoreAnswer; synced: boolean 
   return { answer: await refreshEntitlements(), synced };
 }
 
-export type BuyResult = { ok: true } | { ok: false; cancelled: boolean; message?: string };
+export type BuyResult = { ok: true; transactionId?: string } | { ok: false; cancelled: boolean; message?: string };
 
 function productKind(sku: string): 'subs' | 'in-app' {
   return PRO_SUB_IDS.includes(sku as (typeof PRO_SUB_IDS)[number]) ? 'subs' : 'in-app';
@@ -218,7 +218,10 @@ async function purchaseSku(sku: string, options?: { withTrial?: boolean }): Prom
       if (eligible) await logTrialStart(sku);
     }
     const result = await requestPurchase(request);
-    if (isPurchased(result, type === 'subs' ? PRO_SUB_IDS : [sku])) return { ok: true };
+    if (isPurchased(result, type === 'subs' ? PRO_SUB_IDS : [sku])) {
+      const bought = Array.isArray(result) ? result.find((p) => p.productId === sku) : result;
+      return { ok: true, transactionId: bought?.transactionId || bought?.id };
+    }
     return { ok: false, cancelled: false, message: PENDING };
   } catch (e: unknown) {
     if (isUserCancelledError(e)) return { ok: false, cancelled: true };

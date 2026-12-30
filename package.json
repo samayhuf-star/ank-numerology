@@ -28,7 +28,7 @@
     "onesignal-expo-plugin": "^2.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-google-mobile-ads": "^17.6.0",
     "react-native-onesignal": "^5.6.0",
     "react-native-safe-area-context": "~5.11.1",
@@ -52,5 +52,12 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "install": {
+      "exclude": [
+        "react-native"
+      ]
+    }
+  }
 }

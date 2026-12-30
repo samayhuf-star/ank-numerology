@@ -62,7 +62,8 @@ export default function Onboarding() {
     if (!r.ok) { setTried(true); setStep(r.step); return; }
     finishing.current = true;
     try {
-      if (reminders) await requestPermission().catch(() => false);
+      // Only save reminders as on when the phone really allows them.
+      const remind = reminders && await requestPermission().catch(() => false);
       setPushConsent(false);
       const today = daysIndex(new Date());
       const id = `p${Date.now()}`;
@@ -71,7 +72,7 @@ export default function Onboarding() {
       await set({
         onboarded: true, language: lang, focus: [], onb: goal ? { goal } : {},
         profiles: [{ id, name: name.trim(), day, month, year }], activeId: id, usage,
-        notif: { daily: reminders, practice: reminders, weekly: reminders, yearNote: reminders, tips: 'no', time: '08:00' },
+        notif: { daily: remind, practice: remind, weekly: remind, yearNote: remind, tips: 'no', time: '08:00' },
         startDay: today, lastOpenDay: today, lastPaywallDay: today,
       });
       void logOnboardingComplete();

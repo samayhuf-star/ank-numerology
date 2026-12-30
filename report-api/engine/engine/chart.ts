@@ -1,11 +1,11 @@
 // Full chart: every number the Complete Report needs, with the working kept so the report can show it.
-import { CHALDEAN, reduce, mulank, bhagyank, loShuGrid, personalYear, personalMonth, personalDay } from './numerology.ts';
+import { CHALDEAN, reduce, mulank, bhagyank, loShuGrid, personalYear, personalMonth, personalDay, latin, letterChars } from './numerology.ts';
 import { missingDigits, presentDigits, readLines } from './loshu.ts';
 import { relation, type Rel } from '../content/deep.ts';
 
 export type Sum = { terms: { ch: string; v: number }[]; total: number; chain: string[]; number: number; compound: number | null };
 
-const lettersOf = (s: string) => [...s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '')];
+const lettersOf = letterChars;
 
 export function sumOf(chars: string[]): Sum {
   const terms = chars.map((ch) => ({ ch, v: CHALDEAN[ch] ?? 0 }));
@@ -19,7 +19,7 @@ const VOWELS = new Set(['A', 'E', 'I', 'O', 'U']);
 
 export type NameParts = { words: { word: string; sum: Sum }[]; full: Sum; first: Sum; last: Sum | null; vowels: Sum; consonants: Sum };
 export function nameParts(name: string): NameParts {
-  const words = name.normalize('NFKD').replace(/[^A-Za-z ]/g, '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  const words = latin(name).replace(/[^A-Za-z ]/g, '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
   const all = words.flatMap((w) => lettersOf(w));
   return {
     words: words.map((word) => ({ word, sum: sumOf(lettersOf(word)) })),

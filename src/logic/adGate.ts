@@ -16,6 +16,14 @@ export const POST_PAYWALL_QUIET_MS = 60 * 1000;
 /** How long a rewarded unlock lasts (24 hours). */
 export const REWARD_UNLOCK_MS = 24 * 60 * 60 * 1000;
 
+/** Ads may be requested only when Google's consent check says so. An unknown answer is a no. */
+export const mayRequestAds = (info: { canRequestAds?: boolean } | null): boolean => info?.canRequestAds === true;
+
+/** The consent form's choices exist only where GDPR applies. Elsewhere an empty choice must not count as a refusal. */
+export function needsNonPersonalized(input: { attGranted: boolean; gdprApplies: boolean; personalisedChosen: boolean }): boolean {
+  return !input.attGranted || (input.gdprApplies && !input.personalisedChosen);
+}
+
 export interface AdCaps {
   fullscreenMinIntervalMs: number;
   fullscreenMaxPerSession: number;

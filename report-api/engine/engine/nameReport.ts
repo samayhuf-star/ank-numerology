@@ -1,9 +1,9 @@
-import { chaldeanName, mulank, bhagyank, loShuGrid } from './numerology.ts';
+import { chaldeanName, mulank, bhagyank, loShuGrid, latin } from './numerology.ts';
 import { missingDigits } from './loshu.ts';
 
 export type SpellingOption = { spelling: string; compound: number | null; number: number; matchesMulank: boolean; matchesBhagyank: boolean; addsMissing: number[]; current: boolean };
 
-function clean(s: string) { return s.normalize('NFKD').replace(/[^A-Za-z ]/g, '').replace(/\s+/g, ' ').trim(); }
+function clean(s: string) { return latin(s).replace(/[^A-Za-z ]/g, '').replace(/\s+/g, ' ').trim(); }
 
 /** Small, deterministic spelling variants for the name check: drop a doubled letter, double the last letter, double a vowel before the last name. */
 export function variants(full: string): string[] {

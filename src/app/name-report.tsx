@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Text } from 'react-native';
+import { ActivityIndicator, Linking, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, Chip, Eyebrow, Field, H1, P, Screen } from '../components/ui';
 import { useStore, type Order } from '../store';
@@ -8,10 +8,10 @@ import { t } from '../i18n';
 import { LANGUAGES, REPORT_LANGS } from '../i18n/languages';
 import { buyNameReport, getAppUserId } from '../services/purchases';
 import { submitOrder, validEmail, reportServiceReady } from '../services/reportApi';
+import { addTransaction } from '../logic/delivery';
 import { CONFIG } from '../config';
 import { C, F } from '../theme';
-import { View } from 'react-native';
-import { useReportPrice } from '../components/ReportBlocks';
+import { useReportPrice, withPrice } from '../components/ReportBlocks';
 
 export default function NameReport() {
   const router = useRouter(); const { s, set, active } = useStore();
@@ -32,6 +32,7 @@ export default function NameReport() {
     if (!auth.billingReady) { setErr('Finish connecting your verified account before continuing. No purchase was started.'); return; }
     inFlight.current = true; setErr(''); setBusy(true);
     let order: Order | undefined = pending;
+    let transactionId: string | undefined;
     try {
       const ownerId = await verifiedPurchaseIdentity();
       if (!ownerId) { setErr('Sign in again to continue. You have not been charged.'); return; }
@@ -52,6 +53,7 @@ export default function NameReport() {
             else setErr('Payment could not be confirmed. Restore purchases before trying again; we will not automatically charge twice.');
             return;
           }
+          transactionId = result.transactionId;
         }
       } else if (order.purchaseState === 'awaiting_purchase' && s.unusedReports <= 0 && !s.paidProfiles.includes(order.profile.id)) {
         setErr('This order has an unconfirmed payment. Use Restore Purchases before trying again. No second purchase has been started.'); return;
@@ -61,6 +63,7 @@ export default function NameReport() {
       const saved = await set(cur => ({
         paidProfiles: [...new Set([...cur.paidProfiles, order!.profile.id])],
         unusedReports: Math.max(0, cur.unusedReports - (consumesCredit ? 1 : 0)),
+        paidTransactions: addTransaction(cur.paidTransactions, transactionId),
         ent: { ...cur.ent, reportBuyer: true }, pendingOrders: cur.pendingOrders.map(o => o.id === order!.id ? order! : o),
       }));
       if (!saved) { setErr('Your report purchase is recorded in memory, but the save failed. Keep Ank open and retry saving before delivery. Do not buy again.'); return; }
@@ -75,9 +78,9 @@ export default function NameReport() {
   if (step === 'offer') return (
     <Screen><Eyebrow>Name Report</Eyebrow><H1>Is your name helping your numbers?</H1>
       <Card gold>{['Part 1, Name Match: your name worked out letter by letter and compared with your birth numbers, with spelling options', 'Part 2, Future Report: your past, this year, each month and the next five years', 'Career, money, love and health, with a 30-day plan', 'Lucky dates, phone, house and vehicle numbers', 'Opens in the app and is emailed as a PDF in the language you choose'].map((x) => <P key={x} muted={false}>{`• ${x}`}</P>)}</Card>
-      <Card><P muted={false}>{`${price}, once for this profile. You also get 5 free name checks every day for life.`}</P></Card>
+      <Card><P muted={false}>{`${price ? `${price}, once` : 'One payment'} for this profile. You also get 5 free name checks every day for life.`}</P></Card>
       {pending && <Card><P muted={false}>You have a saved order for this profile. Delivery retries won’t start another purchase.</P><Button title="Check or retry this order" onPress={() => setStep('email')} /><Button kind="ghost" title="Restore purchases" onPress={() => router.push('/paywall?placement=settings')} /></Card>}
-      <Button title={`Choose language · ${price}`} onPress={() => setStep('language')} /><Button kind="ghost" title="Not now" onPress={() => router.back()} /></Screen>);
+      <Button title={withPrice('Choose language', price)} onPress={() => setStep('language')} /><Button kind="ghost" title="Not now" onPress={() => router.back()} /></Screen>);
   if (step === 'language') {
     const meta = REPORT_LANGS.find((l) => l.code === lang);
     return (
@@ -96,7 +99,7 @@ export default function NameReport() {
       <Chip label={t(s.language, 'report.tips')} on={tips} onPress={() => setTips(!tips)} />
       <P size={12}>{t(s.language, 'report.privacy')}</P>
       {err ? <Text accessibilityRole="alert" style={{ color: C.warn, fontFamily: F.sans }}>{err}</Text> : null}
-      {busy ? <ActivityIndicator color={C.gold} /> : <Button title={pending || s.paidProfiles.includes(active.id) ? 'Retry email delivery — no new charge' : t(s.language, 'report.pay', { price })} disabled={!pending && !validEmail(email)} onPress={pay} />}
+      {busy ? <ActivityIndicator color={C.gold} /> : <Button title={pending || s.paidProfiles.includes(active.id) ? 'Retry email delivery — no new charge' : (price ? t(s.language, 'report.pay', { price }) : 'Continue to payment')} disabled={!pending && !validEmail(email)} onPress={pay} />}
       <Button kind="ghost" title="Restore purchases" onPress={() => router.push('/paywall?placement=settings')} />
       <Button kind="ghost" title="Contact support" onPress={() => Linking.openURL(`mailto:${CONFIG.supportEmail}`)} />
       <Button kind="ghost" title="Terms of use" onPress={() => Linking.openURL(CONFIG.termsUrl)} />

@@ -41,3 +41,25 @@ export const canOpenNameReport = (paidProfileIds: string[], profileId: string) =
 
 /** The Complete Report (Name Match + Future) opens only with the one-time purchase for that profile. Ank Pro does not include it. */
 export const canOpenFullReport = (paidProfileIds: string[], profileId: string) => paidProfileIds.includes(profileId);
+
+/** What the store said. `null` means it did not answer, which is not the same as "not bought". */
+export type StoreAnswer = { pro: boolean | null; reportBuyer: boolean | null };
+
+/** A paid entitlement is dropped only on a definite "no" from the store, never on an error or a timeout. */
+export function mergeEntitlements(saved: Entitlements, answer: StoreAnswer | null): Entitlements {
+  if (!answer) return saved;
+  return { pro: answer.pro ?? saved.pro, reportBuyer: saved.reportBuyer || answer.reportBuyer === true };
+}
+
+/** Pro comes from the store, or from a Lifetime trial an earlier version already started. */
+export function proAnswer(store: boolean | null, trial: { active: boolean; expired: boolean }, hasStore: boolean): boolean | null {
+  if (store === true || trial.active) return true;
+  if (hasStore) return store;
+  return trial.expired ? false : null;
+}
+
+/** True only when the store returned a finished purchase of one of `skus`. Empty and pending results do not unlock anything. */
+export function isPurchased(result: unknown, skus: readonly string[]): boolean {
+  const items = (Array.isArray(result) ? result : [result]) as ({ productId?: string; purchaseState?: string } | null | undefined)[];
+  return items.some((p) => !!p && skus.includes(p.productId ?? '') && (p.purchaseState ?? 'purchased') === 'purchased');
+}

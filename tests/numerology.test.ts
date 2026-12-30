@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as n from '../src/engine/numerology.ts';
+import { working } from '../src/engine/nameMatch.ts';
+import { checkSpelling } from '../src/engine/nameReport.ts';
+import { nameParts } from '../src/engine/chart.ts';
 
 test('reduce', () => {
   assert.equal(n.reduce(27), 9);
@@ -50,4 +53,22 @@ test('personal month next year', () => {
 test('date validation incl. leap day', () => {
   assert.ok(n.isValidDate(29, 2, 2024)); assert.ok(!n.isValidDate(29, 2, 2025));
   assert.ok(!n.isValidDate(31, 4, 2026)); assert.ok(n.isValidDate(27, 3, 1990));
+});
+
+test('known examples worked out by hand', () => {
+  // Mahatma Gandhi, 2 October 1869: 2; 2+1+0+1+8+6+9 = 27 -> 9.
+  assert.equal(n.mulank(2), 2); assert.equal(n.bhagyank(2, 10, 1869), 9); assert.equal(n.lifePath(2, 10, 1869), 9);
+  // Albert Einstein, 14 March 1879: 1+4 = 5; 1+4+3+1+8+7+9 = 33 -> 6.
+  assert.equal(n.mulank(14), 5); assert.equal(n.bhagyank(14, 3, 1879), 6);
+  assert.deepEqual(n.loShuGrid(14, 3, 1879), { 1: 2, 2: 0, 3: 1, 4: 1, 5: 0, 6: 0, 7: 1, 8: 1, 9: 1 });
+  // Western letters A=1 .. I=9, J=1: JOHN = 1+6+8+5 = 20 -> 2. Chaldean: 1+7+5+5 = 18 -> 9.
+  assert.equal(n.pythagoreanName('John').expression, 2); assert.deepEqual(n.chaldeanName('John'), { value: 9, compound: 18 });
+});
+test('special letters count the same on every screen', () => {
+  for (const [a, b] of [['Strauß', 'Strauss'], ['Łukasz', 'Lukasz'], ['Søren', 'Soren'], ['Ægir', 'Aegir'], ['Zoë', 'Zoe']]) {
+    assert.deepEqual(n.chaldeanName(a), n.chaldeanName(b));
+    assert.equal(working(a).number, n.chaldeanName(a).value, a);
+    assert.equal(checkSpelling(a, 1, 1, 2000).spelling, b);
+    assert.equal(nameParts(a).full.number, n.chaldeanName(a).value);
+  }
 });

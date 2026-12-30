@@ -28,7 +28,7 @@
     "onesignal-expo-plugin": "^2.8.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.88.1",
+    "react-native": "0.88.2",
     "react-native-google-mobile-ads": "^17.6.0",
     "react-native-onesignal": "^5.6.0",
     "react-native-safe-area-context": "~5.11.1",
@@ -48,9 +48,16 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
-    "test": "node --experimental-strip-types --test tests/numerology.test.ts tests/nudges.test.ts tests/logic.test.ts tests/i18n.test.ts tests/reading.test.ts tests/fullReport.test.ts tests/nameMatch.test.ts tests/dense.test.ts tests/delivery.test.ts tests/reminders.test.ts tests/paywall.test.ts tests/paywallPrompt.test.ts tests/adGate.test.ts tests/explain.test.ts tests/onboardingFlow.test.ts",
+    "test": "node --experimental-strip-types --test tests/numerology.test.ts tests/nudges.test.ts tests/logic.test.ts tests/i18n.test.ts tests/reading.test.ts tests/fullReport.test.ts tests/nameMatch.test.ts tests/dense.test.ts tests/delivery.test.ts tests/reminders.test.ts tests/paywall.test.ts tests/paywallPrompt.test.ts tests/adGate.test.ts tests/explain.test.ts tests/onboardingFlow.test.ts tests/startup.test.ts tests/adsInit.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "install": {
+      "exclude": [
+        "react-native"
+      ]
+    }
+  }
 }

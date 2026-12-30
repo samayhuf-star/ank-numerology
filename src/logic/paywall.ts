@@ -1,4 +1,4 @@
-// Paywall steps, prices, and which locked actions open Ank Pro. Pure: no store, no RevenueCat.
+// Paywall steps, offers, and which locked actions open Ank Pro. Pure: no store calls.
 export const PAYWALL_STEPS = ['benefits', 'pricing'] as const;
 export type PaywallStep = (typeof PAYWALL_STEPS)[number];
 
@@ -31,14 +31,11 @@ const PERIOD: Record<PlanKey, string> = {
   weekly: 'per week', monthly: 'per month', annual: 'per year', lifetime: 'one-time, yours to keep',
 };
 
-/** Shown only when the store offering has not loaded. Live localized prices replace these. */
-export const FALLBACK_AMOUNTS = { weekly: 2.99, monthly: 5.99, annual: 29.99, lifetime: 39.99 } as const;
-
 export function trialFromIntro(intro: IntroOffer): { hasTrial: boolean; trialLabel: string | null } {
   if (!intro || intro.price !== 0 || intro.periodNumberOfUnits <= 0) return { hasTrial: false, trialLabel: null };
   const unit = intro.periodUnit.toLowerCase();
   const n = intro.periodNumberOfUnits;
-  if (unit.startsWith('day') && n === 7) return { hasTrial: true, trialLabel: '7-day free trial' };
+  if ((unit.startsWith('day') && n === 7) || (unit.startsWith('week') && n === 1)) return { hasTrial: true, trialLabel: '7-day free trial' };
   const singular = n === 1 ? unit.replace(/s$/, '') : unit;
   return { hasTrial: true, trialLabel: `${n} ${singular} free trial` };
 }
@@ -51,36 +48,14 @@ export function savingsLabel(annual: number, weekly: number): string | null {
   return pct >= 1 ? `Save ${pct}%` : null;
 }
 
-/** StoreKit intro trial applies to yearly only; lifetime uses an app-side trial (see paywall screen). */
+/** StoreKit intro trial applies to yearly only. */
 export function trialForPlan(key: PlanKey, intro: IntroOffer): { hasTrial: boolean; trialLabel: string | null } {
   if (key !== 'annual') return { hasTrial: false, trialLabel: null };
   return trialFromIntro(intro);
 }
 
-export const LIFETIME_APP_TRIAL_LABEL = '7 days free, then $39.99 one-time';
-
-export function lifetimePlanWithAppTrial(
-  offers: PlanOffer[],
-  options: { eligible: boolean },
-): PlanOffer[] {
-  if (!options.eligible) return offers;
-  return offers.map((o) => (o.key === 'lifetime'
-    ? { ...o, hasTrial: true, trialLabel: LIFETIME_APP_TRIAL_LABEL }
-    : o));
-}
-
-export function fallbackOffers(): PlanOffer[] {
-  const savings = savingsLabel(FALLBACK_AMOUNTS.annual, FALLBACK_AMOUNTS.weekly);
-  return [
-    { key: 'annual', label: 'Yearly', price: '$29.99', period: PERIOD.annual, hasTrial: true, trialLabel: '7-day free trial', bestValue: true, savings },
-    { key: 'weekly', label: 'Weekly', price: '$2.99', period: PERIOD.weekly, hasTrial: false, trialLabel: null, bestValue: false, savings: null },
-    { key: 'monthly', label: 'Monthly', price: '$5.99', period: PERIOD.monthly, hasTrial: false, trialLabel: null, bestValue: false, savings: null },
-    { key: 'lifetime', label: 'Lifetime', price: '$39.99', period: PERIOD.lifetime, hasTrial: false, trialLabel: null, bestValue: false, savings: null },
-  ];
-}
-
+/** Every price and trial shown comes from the store. No store answer means no offers. */
 export function offersFromStore(plans: StorePlan[]): PlanOffer[] {
-  if (!plans.length) return fallbackOffers();
   const weekly = plans.find((p) => p.key === 'weekly')?.amount;
   const annual = plans.find((p) => p.key === 'annual')?.amount;
   const savings = weekly !== undefined && annual !== undefined ? savingsLabel(annual, weekly) : null;
@@ -104,7 +79,6 @@ export function defaultPlan(offers: PlanOffer[]): PlanKey {
 export function planCta(offer: Pick<PlanOffer, 'key' | 'hasTrial'> | undefined, ready: boolean): string {
   if (!ready) return 'Loading plans';
   if (!offer) return 'See Pro plans';
-  if (offer.key === 'lifetime' && offer.hasTrial) return 'Start 7-day free trial';
   if (offer.hasTrial) return 'Start Free Trial';
   if (offer.key === 'annual') return 'Subscribe yearly';
   if (offer.key === 'monthly') return 'Subscribe monthly';

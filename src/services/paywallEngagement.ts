@@ -8,7 +8,8 @@ import {
   usagePaywallDue,
 } from '../logic/paywallPrompt';
 import { getLifetimeTrialStatus } from './lifetimeTrial';
-import { hasStoreKitPro } from './purchases';
+import { syncEntitlements } from './purchases';
+import { mergeEntitlements } from '../logic/entitlements';
 import type { State } from '../store';
 
 type SetState = (p: Partial<State> | ((s: State) => Partial<State>)) => Promise<boolean>;
@@ -16,63 +17,57 @@ type SetState = (p: Partial<State> | ((s: State) => Partial<State>)) => Promise<
 async function preselectLifetimeParam(): Promise<string> {
   const trial = await getLifetimeTrialStatus();
   if (!trial.expired) return '';
-  if (await hasStoreKitPro()) return '';
   return '&select=lifetime';
 }
 
-/** Daily re-prompt on cold open (no action increment). */
+/** Daily re-prompt on open (no action increment). Resolves to true when a paywall was opened, so no ad is shown on top of it. */
 type PaywallRouter = { push: (href: string) => void };
 
-export async function checkDailyPaywallOnOpen(s: State, set: SetState, router: PaywallRouter) {
-  if (!s.loaded || !s.onboarded) return;
+export async function checkDailyPaywallOnOpen(s: State, set: SetState, router: PaywallRouter): Promise<boolean> {
+  if (!s.loaded || !s.onboarded) return false;
   const snapshot = await reconcileProState(s, set);
-  if (snapshot.ent.pro) return;
+  if (!snapshot || snapshot.ent.pro) return false;
   const today = daysIndex(new Date());
-  if (!dailyPaywallDue(snapshot, today)) return;
+  if (!dailyPaywallDue(snapshot, today)) return false;
   markAutomaticPaywallShown();
   await set(patchAfterAutomaticPaywall(today));
   const extra = await preselectLifetimeParam();
   router.push(`/paywall?placement=daily${extra}`);
+  return true;
 }
 
 /**
  * Record a key action and maybe show the usage-based paywall (at most once per session).
  */
-export async function recordKeyActionAndMaybePaywall(s: State, set: SetState, router: PaywallRouter) {
-  if (!s.loaded || !s.onboarded) return;
+export async function recordKeyActionAndMaybePaywall(s: State, set: SetState, router: PaywallRouter): Promise<boolean> {
+  if (!s.loaded || !s.onboarded) return false;
   const snapshot = await reconcileProState(s, set);
-  if (snapshot.ent.pro) return;
+  if (!snapshot || snapshot.ent.pro) return false;
   const today = daysIndex(new Date());
   if (dailyPaywallDue(snapshot, today)) {
     markAutomaticPaywallShown();
     await set(patchAfterAutomaticPaywall(today));
     const extra = await preselectLifetimeParam();
     router.push(`/paywall?placement=daily${extra}`);
-    return;
+    return true;
   }
   const next = nextActionCount(snapshot.actionsSincePaywall);
   await set({ actionsSincePaywall: next });
   const afterAction = { ...snapshot, actionsSincePaywall: next };
-  if (!usagePaywallDue(afterAction)) return;
+  if (!usagePaywallDue(afterAction)) return false;
   markAutomaticPaywallShown();
   await set(patchAfterAutomaticPaywall(today));
   const extra = await preselectLifetimeParam();
   router.push(`/paywall?placement=usage${extra}`);
+  return true;
 }
 
-/** Reconcile saved `ent.pro` with StoreKit + app-side lifetime trial (trial expiry must drop Pro). */
-async function effectiveProAccess(s: State): Promise<boolean> {
-  if (!s.ent.pro) return false;
-  const [storePro, trialPro] = await Promise.all([hasStoreKitPro(), getLifetimeTrialStatus().then((t) => t.active)]);
-  return storePro || trialPro;
-}
-
-async function reconcileProState(s: State, set: SetState): Promise<State> {
-  const pro = await effectiveProAccess(s);
-  if (s.ent.pro === pro) return s;
-  const ent = { ...s.ent, pro };
-  await set({ ent });
-  return { ...s, ent };
+/** Ask the store before any automatic paywall, so someone who already pays never sees one. */
+async function reconcileProState(s: State, set: SetState): Promise<State | null> {
+  const answer = await syncEntitlements(set);
+  // No answer: do not interrupt someone who may already pay, with a paywall that has no prices to show.
+  if (answer.pro === null) return null;
+  return { ...s, ent: mergeEntitlements(s.ent, answer) };
 }
 
 export function paywallActionThreshold() {

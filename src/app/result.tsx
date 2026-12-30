@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button, Card, Eyebrow, H1, LoShuGridView, P, Screen } from '../components/ui';
-import { Blocks, PitchStrip, useReportPrice } from '../components/ReportBlocks';
+import { Blocks, PitchStrip, useReportPrice, withPrice } from '../components/ReportBlocks';
 import { useStore } from '../store';
 import { reading } from '../engine/reading';
 import { buildFreeFlow } from '../engine/freeFlow';
@@ -44,8 +44,8 @@ export default function Result() {
       <Card gold>
         {['Part 1: your name worked out letter by letter and matched against your birth numbers, with spelling options', 'Part 2: your past, this year, each month, the next five years, career, money, love and health', 'A 30-day action plan and lucky dates', 'Opens in the app and can be emailed as a PDF in your language'].map((x) => <P key={x} muted={false}>{`\u2022 ${x}`}</P>)}
       </Card>
-      <Card><Text style={{ fontFamily: F.serif, fontSize: 30, color: C.gold }}>{price}</Text><P size={13}>One payment for this profile. No subscription.</P></Card>
-      {open ? <Button title="Open my Complete Report" onPress={() => router.push('/future-report')} /> : <Button title={`Get the Complete Report · ${price}`} onPress={unlock} />}
+      <Card>{price ? <Text style={{ fontFamily: F.serif, fontSize: 30, color: C.gold }}>{price}</Text> : null}<P size={13}>One payment for this profile. No subscription.</P></Card>
+      {open ? <Button title="Open my Complete Report" onPress={() => router.push('/future-report')} /> : <Button title={withPrice('Get the Complete Report', price)} onPress={unlock} />}
       <Button kind="ghost" title="Back" onPress={() => setI(i - 1)} />
       <Button kind="ghost" title="Go to the app" onPress={() => { void noteSuccess(1); router.replace('/(tabs)/today'); }} />
     </Screen>);

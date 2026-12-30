@@ -1,5 +1,4 @@
 import { Platform } from 'react-native';
-import { TestIds } from 'react-native-google-mobile-ads';
 import { DEFAULT_AD_CAPS, type AdCaps } from '../logic/adGate';
 import { DEFAULT_UNITS } from './units';
 
@@ -46,18 +45,16 @@ const listeners = new Set<() => void>();
 
 const UNIT_RE = /^ca-app-pub-\d{16}\/\d{10}$/;
 
-const GOOGLE_TEST_UNIT: Record<AdFormat, string> = {
-  banner: TestIds.ADAPTIVE_BANNER || TestIds.BANNER,
-  interstitial: TestIds.INTERSTITIAL,
-  rewarded: TestIds.REWARDED,
-  native: TestIds.NATIVE,
-  app_open: TestIds.APP_OPEN,
-};
+/** Google's test units, used only in development. Loaded on use so the ads library is never needed to open the app. */
+function testUnit(format: AdFormat): string {
+  const { TestIds } = require('react-native-google-mobile-ads') as typeof import('react-native-google-mobile-ads');
+  return { banner: TestIds.ADAPTIVE_BANNER || TestIds.BANNER, interstitial: TestIds.INTERSTITIAL, rewarded: TestIds.REWARDED, native: TestIds.NATIVE, app_open: TestIds.APP_OPEN }[format];
+}
 
 /** Ad unit ID for a format on the current platform (remote override, else code default). */
 export function adUnitId(format: AdFormat): string {
   if (typeof __DEV__ !== 'undefined' && __DEV__ && Platform.OS !== 'web') {
-    const test = GOOGLE_TEST_UNIT[format];
+    const test = testUnit(format);
     if (test) return test;
   }
   const fallback = DEFAULT_UNITS[format];

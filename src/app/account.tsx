@@ -28,7 +28,7 @@ export default function AccountScreen() {
   const verify = () => action(async () => { await auth.verify(sentTo, code); setCode(''); });
   const remove = () => action(async () => {
     await cancelAllReminders(); await auth.deleteAccount();
-    if (!(await set(freshState()))) throw new Error('Your online account was deleted. Keep Ank open and use Retry save to finish clearing local data.');
+    if (!(await set((cur) => freshState(cur.ent.pro)))) throw new Error('Your online account was deleted. Keep Ank open and use Retry save to finish clearing local data.');
     router.replace('/onboarding');
   });
   const alert = error || auth.error;

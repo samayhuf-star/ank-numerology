@@ -75,6 +75,7 @@ export default function Today() {
       )}
       <AdBanner entitled={s.ent.pro} />
       <NameReportBanner />
+      <Button kind="ghost" title="See my free reading" onPress={() => router.push('/result')} />
       <Button kind="ghost" title="Open my Future Report" onPress={() => router.push('/future-report')} />
       <Button kind="ghost" title="Settings" onPress={() => router.push('/settings')} />
       <P size={12}>{t(s.language, 'disclaimer')}</P>

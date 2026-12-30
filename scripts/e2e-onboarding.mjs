@@ -106,12 +106,13 @@ try {
     await page.getByText('Unlimited family profiles').waitFor({ state: 'visible' });
     await settle(); await shot('10-paywall.png');
   });
-  await step('paywall shows price on first screen and on plans screen', async () => {
-    await page.getByText('$29.99').first().waitFor({ state: 'visible', timeout: 5000 });
-    await btn('Continue').click();
+  await step('no store on web: the paywall shows no made-up price', async () => {
+    const noPrice = async () => { if (/[$₹€£]\s?\d/.test(await page.locator('body').innerText())) throw new Error('a price is shown without a store'); };
+    await page.getByText('Plans could not be loaded').waitFor({ state: 'visible', timeout: 15000 });
+    await noPrice(); await btn('See plans').click();
     await page.getByText('Choose a plan').waitFor({ state: 'visible', timeout: 5000 });
-    for (const px of ['$29.99', '$5.99', '$2.99', '$39.99']) await page.getByText(px).first().waitFor({ state: 'visible', timeout: 5000 });
-    await settle(); await shot('10b-paywall-plans.png');
+    await btn('Retry loading plans').waitFor({ state: 'visible', timeout: 15000 });
+    await noPrice(); await settle(); await shot('10b-paywall-plans.png');
   });
   await step('paywall X visible immediately, >=44pt, top-right', async () => {
     const x = btn('Close'); await x.waitFor({ state: 'visible', timeout: 1500 });
@@ -132,6 +133,41 @@ try {
     await page.getByText('Your Day Today', { exact: false }).first().waitFor({ state: 'visible', timeout: 10000 });
     if (await page.getByRole('heading', { name: 'Know your numbers.' }).count()) throw new Error('onboarding shown');
     if (await btn('Close').count()) throw new Error('paywall shown');
+  });
+  // Data exactly as the live version 1.0.2 stores it: the update must keep it, and every screen must open.
+  const live = {
+    onboarded: true, language: 'en', focus: ['career'], profiles: [{ id: 'p1', name: 'Asha Rao', day: 3, month: 4, year: 1990 }, { id: 'p2', name: 'Ravi Strauß', day: 31, month: 12, year: 1985 }],
+    activeId: 'p1', usage: { freeUsed: 0, day: 0, today: 0 }, ent: { reportBuyer: true, pro: true }, paidProfiles: ['p1'], unusedReports: 0,
+    notif: { daily: false, tips: 'no', time: '08:00' }, startDay: 20700, lastOpenDay: 20700, email: '', pendingOrders: [],
+  };
+  const load = (state) => page.evaluate((v) => localStorage.setItem('ank.state.v1', v), typeof state === 'string' ? state : JSON.stringify(state));
+  const routes = ['today', 'chart', 'names', 'forecast', 'profiles', 'settings', 'account', 'name-report', 'future-report', 'result', 'limit', 'paywall'];
+  for (const [who, state] of [['live Pro user', live], ['live free user', { ...live, ent: { reportBuyer: false, pro: false }, paidProfiles: [] }]]) {
+    await step(`update from 1.0.2, ${who}: every screen opens and data is kept`, async () => {
+      await load(state);
+      for (const r of routes) {
+        const before = errors.length;
+        await page.goto(`${base}/${r}`);
+        // Longer than the 4 s font limit, so a slow computer does not look like a blank screen.
+        await page.waitForFunction(() => document.body.innerText.trim().length >= 40, null, { timeout: 12000 }).catch(() => {});
+        await page.waitForTimeout(500);
+        const text = (await page.locator('body').innerText()).trim();
+        if (text.length < 40) throw new Error(`${r} is blank`);
+        if (/undefined|NaN|\[object/.test(text)) throw new Error(`${r} shows a broken value`);
+        if (errors.length > before) throw new Error(`${r}: ${errors[before]}`);
+        await shot(`20-${state.ent.pro ? 'pro' : 'free'}-${r}.png`);
+      }
+      const now = await page.evaluate(() => JSON.parse(localStorage.getItem('ank.state.v1')));
+      if (JSON.stringify(now.profiles) !== JSON.stringify(state.profiles)) throw new Error('profiles changed');
+      if (now.ent.pro !== state.ent.pro || now.ent.reportBuyer !== state.ent.reportBuyer) throw new Error('purchases changed');
+      if (JSON.stringify(now.paidProfiles) !== JSON.stringify(state.paidProfiles)) throw new Error('paid reports changed');
+    });
+  }
+  await step('damaged saved data: a message is shown and the data is not replaced', async () => {
+    await load('{"profiles":"broken"}');
+    await page.goto(base + '/'); await btn('Try again', false).first().waitFor({ state: 'visible', timeout: 12000 });
+    await shot('30-damaged.png');
+    if (await page.evaluate(() => localStorage.getItem('ank.state.v1')) !== '{"profiles":"broken"}') throw new Error('data was replaced');
   });
 } catch {
   await shot('zz-failure.png').catch(() => {});

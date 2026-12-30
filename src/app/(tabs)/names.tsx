@@ -8,13 +8,18 @@ import { nameReport, checkSpelling } from '../../engine/nameReport';
 import { canCheck, recordCheck } from '../../logic/entitlements';
 import { daysIndex } from '../../engine/cycles';
 import { C, F } from '../../theme';
+import { isNameOk } from '../../logic/onboardingFlow';
 import { proFeatureRoute } from '../../logic/paywall';
 import { nameComparison, type NameComparison } from '../../engine/nameLetters';
 
 export default function Names() {
   const router = useRouter(); const { s, set, active } = useStore();
-  const [spell, setSpell] = useState(''); const [out, setOut] = useState<ReturnType<typeof checkSpelling> | null>(null);
+  const [spell, setSpell] = useState(''); const [checked, setChecked] = useState<{ for: string; out: ReturnType<typeof checkSpelling> } | null>(null);
   if (!active) return null;
+  // A result belongs to the birth date it was checked against. Hide it after switching or editing the profile.
+  const birthKey = `${active.id}-${active.day}-${active.month}-${active.year}`;
+  const out = checked?.for === birthKey ? checked.out : null;
+  const spellOk = isNameOk(spell);
   const paid = s.paidProfiles.includes(active.id);
   const today = daysIndex(new Date());
   const gate = canCheck(s.ent, s.usage, today);
@@ -30,7 +35,8 @@ export default function Names() {
   const base = nameReport(active.name, active.day, active.month, active.year);
   function run() {
     if (!gate.allowed) { router.push('/limit'); return; }
-    setOut(checkSpelling(spell, active!.day, active!.month, active!.year));
+    if (!spellOk) return;
+    setChecked({ for: birthKey, out: checkSpelling(spell, active!.day, active!.month, active!.year) });
     set({ usage: recordCheck(s.ent, s.usage, today) });
   }
   const current = nameComparison(base.current.spelling);
@@ -53,7 +59,7 @@ export default function Names() {
           <Systems name={out.spelling} comparison={tried} />
         </Card>
       ) : null}
-      <Button title={spell.trim().length < 2 ? 'Enter a spelling' : gate.allowed ? 'Check spelling' : 'No checks left today'} disabled={spell.trim().length < 2} onPress={run} />
+      <Button title={!spellOk ? 'Enter a spelling (A to Z)' : gate.allowed ? 'Check spelling' : 'No checks left today'} disabled={!spellOk} onPress={run} />
       {gate.allowed && gate.remaining !== null ? <P size={12}>{`${gate.remaining} checks left today`}</P> : null}
     </Screen>
   );

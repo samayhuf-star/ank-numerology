@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  BENEFITS, FALLBACK_AMOUNTS, LIFETIME_APP_TRIAL_LABEL, defaultPlan, fallbackOffers, headlineFor, lifetimePlanWithAppTrial, offersFromStore, paywallStepAfter, planCta, proFeatureRoute, savingsLabel, shouldPresentAha, trialFromIntro,
+  BENEFITS, defaultPlan, headlineFor, offersFromStore, paywallStepAfter, planCta, proFeatureRoute, savingsLabel, shouldPresentAha, trialFromIntro,
 } from '../src/logic/paywall.ts';
 
 const access = { pro: false, reportForProfile: false, profileCount: 1 };
@@ -16,23 +17,13 @@ test('benefits step continues to pricing, and close leaves', () => {
   ]);
 });
 
-test('yearly is the default Best Value plan, with fallback prices only when the store is empty', () => {
-  const offline = fallbackOffers();
-  assert.equal(defaultPlan(offline), 'annual');
-  assert.equal(offline[0].key, 'annual');
-  assert.equal(offline[0].bestValue, true);
-  assert.equal(offline[0].price, '$29.99');
-  assert.equal(offline.find((p) => p.key === 'weekly')?.price, '$2.99');
-  assert.equal(offline.find((p) => p.key === 'monthly')?.price, '$5.99');
-  assert.equal(offline.find((p) => p.key === 'lifetime')?.price, '$39.99');
-  assert.equal(offline.find((p) => p.key === 'weekly')?.hasTrial, false);
-  assert.equal(offline[0].hasTrial, true);
-  assert.equal(offline.find((p) => p.key === 'monthly')?.hasTrial, false);
-  assert.equal(offline[0].savings, savingsLabel(FALLBACK_AMOUNTS.annual, FALLBACK_AMOUNTS.weekly));
-  assert.match(offline[0].savings ?? '', /^Save \d+%$/);
+test('no price, saving or trial is shown unless the store sent it', () => {
+  assert.deepEqual(offersFromStore([]), []);
+  const files = ['src/logic/paywall.ts', 'src/app/paywall.tsx', 'src/components/ReportBlocks.tsx', 'src/components/Banner.tsx', 'src/app/limit.tsx', 'src/app/name-report.tsx', 'src/app/result.tsx', 'src/engine/complete.ts', 'src/engine/nudges.ts', 'src/i18n/strings.ts'];
+  for (const f of files) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), /[$₹€£]\s?\d/, f);
 });
 
-test('live store prices replace fallbacks and keep yearly pre-selected', () => {
+test('live store prices are used and yearly is pre-selected', () => {
   const live = offersFromStore([
     { key: 'weekly', label: 'Weekly', price: '₹149', amount: 149, intro: { price: 0, periodUnit: 'DAY', periodNumberOfUnits: 7 } },
     { key: 'monthly', label: 'Monthly', price: '₹299', amount: 299, intro: null },
@@ -46,7 +37,6 @@ test('live store prices replace fallbacks and keep yearly pre-selected', () => {
   assert.equal(live[0].savings, savingsLabel(1499, 149));
   assert.equal(live.find((p) => p.key === 'weekly')?.hasTrial, false);
   assert.equal(live.find((p) => p.key === 'monthly')?.hasTrial, false);
-  assert.equal(offersFromStore([]).map((p) => p.price).join(','), '$29.99,$2.99,$5.99,$39.99');
 });
 
 test('the primary CTA names the free trial only when the selected plan has one', () => {
@@ -55,10 +45,8 @@ test('the primary CTA names the free trial only when the selected plan has one',
   assert.equal(planCta({ key: 'annual', hasTrial: false }, true), 'Subscribe yearly');
   assert.equal(planCta({ key: 'monthly', hasTrial: false }, true), 'Subscribe monthly');
   assert.equal(planCta({ key: 'lifetime', hasTrial: false }, true), 'Buy Lifetime');
-  assert.equal(planCta({ key: 'lifetime', hasTrial: true }, true), 'Start 7-day free trial');
-  const withLifetimeTrial = lifetimePlanWithAppTrial(fallbackOffers(), { eligible: true });
-  assert.equal(withLifetimeTrial.find((p) => p.key === 'lifetime')?.trialLabel, LIFETIME_APP_TRIAL_LABEL);
   assert.deepEqual(trialFromIntro({ price: 0, periodUnit: 'DAY', periodNumberOfUnits: 7 }), { hasTrial: true, trialLabel: '7-day free trial' });
+  assert.equal(trialFromIntro({ price: 0, periodUnit: 'week', periodNumberOfUnits: 1 }).trialLabel, '7-day free trial');
   assert.equal(trialFromIntro({ price: 1, periodUnit: 'DAY', periodNumberOfUnits: 7 }).hasTrial, false);
   assert.equal(trialFromIntro(null).hasTrial, false);
 });

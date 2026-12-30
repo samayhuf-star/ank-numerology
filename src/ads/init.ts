@@ -1,12 +1,15 @@
 import { Platform } from 'react-native';
+import { mayRequestAds, needsNonPersonalized } from '../logic/adGate';
 
 let started = false;
 let ready = false;
+let settled = false;
 let nonPersonalized = true;
 const waiters: ((ok: boolean) => void)[] = [];
 
 function notifyReady(ok: boolean): void {
   ready = ok;
+  settled = true;
   while (waiters.length) waiters.shift()?.(ok);
 }
 
@@ -17,7 +20,8 @@ export function areAdsReady(): boolean {
 
 export function waitForAdsReady(): Promise<boolean> {
   if (ready) return Promise.resolve(true);
-  if (Platform.OS === 'web') return Promise.resolve(false);
+  // Already failed or not allowed: answer now, so a button waiting for an ad does not hang.
+  if (settled || Platform.OS === 'web') return Promise.resolve(false);
   return new Promise((resolve) => waiters.push(resolve));
 }
 
@@ -34,6 +38,7 @@ export function preferNonPersonalizedAds(): boolean {
 export function initAds(): void {
   if (started || Platform.OS === 'web') return;
   started = true;
+  settled = false;
   void (async () => {
     try {
       const ads = await import('react-native-google-mobile-ads');
@@ -43,7 +48,15 @@ export function initAds(): void {
       try {
         await AdsConsent.gatherConsent();
       } catch {
-        /* still attempt ads with prior / default consent */
+        /* a choice from an earlier launch may still allow ads; checked next */
+      }
+
+      const consent = await AdsConsent.getConsentInfo().catch(() => null);
+      if (!mayRequestAds(consent)) {
+        // Usually offline or consent still needed. Allow another try on the next foreground.
+        started = false;
+        notifyReady(false);
+        return;
       }
 
       let attGranted = Platform.OS !== 'ios';
@@ -57,14 +70,15 @@ export function initAds(): void {
         }
       }
 
-      let personalizedOk = attGranted;
+      let gdprApplies = false;
+      let personalisedChosen = false;
       try {
-        const choices = await AdsConsent.getUserChoices();
-        if (choices.selectPersonalisedAds === false) personalizedOk = false;
+        gdprApplies = await AdsConsent.getGdprApplies();
+        if (gdprApplies) personalisedChosen = (await AdsConsent.getUserChoices()).selectPersonalisedAds;
       } catch {
-        /* if UMP choices unavailable, fall back to ATT alone */
+        gdprApplies = true;
       }
-      nonPersonalized = !personalizedOk;
+      nonPersonalized = needsNonPersonalized({ attGranted, gdprApplies, personalisedChosen });
 
       await mobileAds().setRequestConfiguration({
         tagForChildDirectedTreatment: false,
@@ -73,6 +87,7 @@ export function initAds(): void {
       await mobileAds().initialize();
       notifyReady(true);
     } catch {
+      started = false;
       notifyReady(false);
     }
   })();

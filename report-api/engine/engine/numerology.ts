@@ -20,8 +20,16 @@ for (const [v, letters] of Object.entries({
 export const PYTHAGOREAN: Record<string, number> = {};
 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((ch, i) => (PYTHAGOREAN[ch] = (i % 9) + 1));
 
-const letters = (name: string) =>
-  name.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+/** Letters that do not split into a plain letter plus an accent. Without this they would be dropped from the name. */
+const SPECIAL: Record<string, string> = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' };
+/** Plain A-Z spelling of a name: accents removed, special letters written out. Used by every name calculation. */
+export const latin = (name: string) =>
+  name.replace(/[ßæœøłđðþı]/gi, (c) => { const r = SPECIAL[c.toLowerCase()] ?? c; return c === c.toLowerCase() ? r : r[0].toUpperCase() + r.slice(1); }).normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+
+const letters = (name: string) => latin(name).toUpperCase().replace(/[^A-Z]/g, '');
+
+/** Letters A–Z used by both name charts, accents and punctuation removed. */
+export const letterChars = (name: string): string[] => [...letters(name)];
 
 export function mulank(day: number): number { return reduce(day); }
 

@@ -1,3 +1,5 @@
+import { letterChars } from '../engine/numerology.ts';
+
 // Pure onboarding step logic. The screen keeps ONE draft + ONE step in component state,
 // so nothing is lost between steps. No React, no router, no store.
 
@@ -49,13 +51,14 @@ export function parseDate(draft: Pick<Draft, 'd' | 'm' | 'y'>) {
 }
 
 export function isNameOk(name: string): boolean {
-  return name.replace(/[^A-Za-z]/g, '').length >= 2;
+  return letterChars(name).length >= 2;
 }
 
-export function isDateOk(draft: Pick<Draft, 'd' | 'm' | 'y'>, nowYear = new Date().getFullYear()): boolean {
+export function isDateOk(draft: Pick<Draft, 'd' | 'm' | 'y'>, nowYear = new Date().getFullYear(), now = new Date()): boolean {
   const { day, month, year } = parseDate(draft);
   return Number.isInteger(day) && Number.isInteger(month) && Number.isInteger(year)
-    && isRealDate(day, month, year) && year >= 1900 && year <= nowYear;
+    && isRealDate(day, month, year) && year >= 1900 && year <= nowYear
+    && new Date(year, month - 1, day) <= now; // nobody is born later this year
 }
 
 /** Can the primary button leave this step? Only name and birth date can block. */

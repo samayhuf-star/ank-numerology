@@ -100,3 +100,12 @@ test('regression: goal picked + Let\'s begin on the last step completes with nam
   step = prevStep(prevStep(step)); step = nextStep(nextStep(step));
   assert.equal(canFinish(d, NOW), true);
 });
+
+test('a birth date later this year is refused; accents count as letters; digits do not', () => {
+  const now = new Date(2026, 11, 30, 12);
+  assert.equal(isDateOk({ d: '30', m: '12', y: '2026' }, 2026, now), true);
+  assert.equal(isDateOk({ d: '31', m: '12', y: '2026' }, 2026, now), false);
+  assert.equal(isNameOk('12345'), false);
+  assert.equal(isNameOk('Éa'), true);
+  assert.equal(isNameOk('अमित'), false);
+});

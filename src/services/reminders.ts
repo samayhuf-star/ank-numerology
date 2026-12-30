@@ -107,18 +107,21 @@ function dayKey(d: Date) {
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
+/** Everything a tip says is worked out for the day it is shown, not the day it was scheduled. */
 function tipsContext(profile: BirthProfile, date: Date): NudgeContext {
   const t = todayNumber(profile.day, profile.month, date);
-  const next = todayNumber(profile.day, profile.month, atLocal(date, 31, 12, 0));
-  const r = reading(profile, date);
+  const next = todayNumber(profile.day, profile.month, new Date(date.getFullYear(), date.getMonth() + 1, 1, 12));
   return {
     firstName: profile.name.split(' ')[0] || 'there',
     personalDay: t.day,
     nextMonthNumber: next.month,
-    missing: r.missing,
-    luckyColour: luckyColourShort(r.mulank),
+    missing: reading(profile, date).missing,
+    luckyColour: luckyColourShort(t.day),
   };
 }
+
+/** Tips come four hours after the reminder, but never after 21:59 and never past midnight. */
+export const tipHour = (h: number) => Math.min(h + 4, 21);
 
 export function buildReminderPlan(opts: {
   now: Date;
@@ -188,23 +191,20 @@ export function buildReminderPlan(opts: {
 
   if (prefs.tips === 'yes' && opts.tipsAllowed) {
     const today = daysIndex(now);
-    const ctx = tipsContext(profile, now);
-    const nudges = plan(
-      { optedIn: true, purchased: false, startDay: opts.nudge.startDay || today, lastOpenDay: opts.nudge.lastOpenDay || today },
-      today + first,
-      horizon,
-      ctx,
-    );
-    for (const nd of nudges) {
-      const date = atLocal(now, nd.day - today, (h + 4) % 24, m);
+    const state = { optedIn: true, purchased: false, startDay: opts.nudge.startDay || today, lastOpenDay: opts.nudge.lastOpenDay || today };
+    for (let i = first; i < first + horizon; i++) {
+      const date = atLocal(now, i, tipHour(h), m);
       if (date <= now) continue;
-      out.push({
-        kind: 'tips',
-        date,
-        title: nd.title,
-        body: nd.body,
-        data: { kind: 'tips', screen: 'name-report', angle: nd.angle, firstName: ctx.firstName },
-      });
+      const ctx = tipsContext(profile, date);
+      for (const nd of plan(state, today + i, 1, ctx)) {
+        out.push({
+          kind: 'tips',
+          date,
+          title: nd.title,
+          body: nd.body,
+          data: { kind: 'tips', screen: 'name-report', angle: nd.angle, firstName: ctx.firstName },
+        });
+      }
     }
   }
 

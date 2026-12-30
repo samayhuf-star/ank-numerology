@@ -17,8 +17,10 @@ for (const [v, ls] of Object.entries({
   1: 'AIJQY', 2: 'BKR', 3: 'CGLS', 4: 'DMT', 5: 'EHNX', 6: 'UVW', 7: 'OZ', 8: 'FP',
 })) for (const ch of ls) CHALDEAN[ch] = Number(v);
 
+// Same letter rules as the app (src/engine/numerology.ts `latin`), so the emailed report shows the same name number.
+const SPECIAL = { ß: 'ss', æ: 'ae', œ: 'oe', ø: 'o', ł: 'l', đ: 'd', ð: 'd', þ: 'th', ı: 'i' };
 const letters = (name) =>
-  String(name).normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '');
+  String(name).replace(/[ßæœøłđðþı]/gi, (c) => SPECIAL[c.toLowerCase()] || c).normalize('NFKD').toUpperCase().replace(/[^A-Z]/g, '');
 
 const mulank = (day) => reduce(day);
 const bhagyank = (day, month, year) => reduce(digitsOf(`${day}${month}${year}`).reduce((a, b) => a + b, 0));

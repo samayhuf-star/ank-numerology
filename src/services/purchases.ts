@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
 import {
+  ErrorCode,
   currentEntitlementIOS,
   finishTransaction,
   getActiveSubscriptions,
@@ -22,7 +23,9 @@ import {
   logPurchaseSuccess,
   logTrialStart,
 } from './analytics';
-import { isLifetimeTrialPro } from './lifetimeTrial';
+import { getLifetimeTrialStatus } from './lifetimeTrial';
+import { isPurchased, mergeEntitlements, proAnswer, type Entitlements, type StoreAnswer } from '../logic/entitlements';
+import { CATALOG_MS, STORE_CONNECT_MS, STORE_READ_MS, withTimeout } from '../logic/startup';
 
 // App Store product identifiers (must match App Store Connect + local StoreKit config).
 export const ENT_PRO = 'pro';
@@ -38,13 +41,14 @@ export const PRODUCT_IDS = {
 } as const;
 
 const PRO_SUB_IDS = [PRODUCT_IDS.weekly, PRODUCT_IDS.monthly, PRODUCT_IDS.annual];
+const ALL_IDS: string[] = Object.values(PRODUCT_IDS);
 const USER_KEY = 'ank.purchase.userId';
 
 let configured = false;
 let connecting: Promise<boolean> | null = null;
 let purchaseUserId = '';
 let subscriptionGroupId: string | null = null;
-let cachedProducts = new Map<string, Product | ProductSubscription>();
+const cachedProducts = new Map<string, Product | ProductSubscription>();
 
 const listeners: { remove: () => void }[] = [];
 
@@ -56,7 +60,8 @@ export function initPurchases(appUserId?: string) {
   return true;
 }
 
-export const purchasesReady = () => configured && Platform.OS === 'ios';
+/** Waits (with a limit) for the store connection. */
+export const purchasesReady = () => ensureConnection();
 
 export const getAppUserId = async () => {
   if (purchaseUserId) return purchaseUserId;
@@ -80,7 +85,7 @@ export function connectPurchaseAccount(id: string) {
     purchaseUserId = id;
     await AsyncStorage.setItem(USER_KEY, id);
     const ent = await refreshEntitlements();
-    return { previous, ent: ent ?? { pro: false, reportBuyer: false } };
+    return { previous, ent };
   });
   identityTail = run.catch(() => {});
   return run;
@@ -95,17 +100,13 @@ export function disconnectPurchaseAccount() {
   return run;
 }
 
-export function entitlementsFrom(state: { pro: boolean; reportBuyer: boolean }) {
-  return state;
-}
-
 async function ensureConnection(): Promise<boolean> {
   if (configured) return true;
   if (Platform.OS !== 'ios') return false;
   if (connecting) return connecting;
   connecting = (async () => {
     try {
-      await initConnection();
+      if (!(await withTimeout(() => initConnection(), STORE_CONNECT_MS, false))) return false;
       if (!listeners.length) {
         listeners.push(
           purchaseUpdatedListener((purchase) => {
@@ -126,62 +127,71 @@ async function ensureConnection(): Promise<boolean> {
   return connecting;
 }
 
+type PurchaseHandler = (productId: string) => Promise<boolean>;
+let onPurchase: PurchaseHandler | null = null;
+let early: Purchase[] = [];
+
+/** Called for every payment the store delivers, including ones approved or left unfinished earlier. Return false if it was not saved. */
+export function setPurchaseHandler(handler: PurchaseHandler | null) {
+  onPurchase = handler;
+  if (!handler) return;
+  const waiting = early;
+  early = [];
+  for (const p of waiting) void handlePurchaseUpdate(p);
+}
+
 async function handlePurchaseUpdate(purchase: Purchase) {
+  if (!isPurchased(purchase, ALL_IDS)) return;
+  if (!onPurchase) { early.push(purchase); return; }
   try {
-    const consumable = purchase.productId === PRODUCT_IDS.nameReport;
-    await finishTransaction({ purchase, isConsumable: consumable });
+    // Save first, then finish. An unfinished payment is delivered again on the next launch, so it cannot be lost.
+    if (!(await onPurchase(purchase.productId))) return;
+    await finishTransaction({ purchase, isConsumable: purchase.productId === PRODUCT_IDS.nameReport });
     await logPurchaseSuccess(purchase.productId);
   } catch {
     /* listener must not throw; user can restore / retry */
   }
 }
 
-async function readProEntitlement(): Promise<boolean> {
-  if (!(await ensureConnection())) return false;
-  try {
-    const active = await getActiveSubscriptions(PRO_SUB_IDS);
-    if (Array.isArray(active) && active.some((s) => s.isActive)) return true;
-    const life = await currentEntitlementIOS(PRODUCT_IDS.lifetime);
-    return !!life;
-  } catch {
-    return false;
-  }
-}
-
-async function readReportBuyer(): Promise<boolean> {
-  if (!(await ensureConnection())) return false;
-  try {
-    const ent = await currentEntitlementIOS(PRODUCT_IDS.nameReport);
-    return !!ent;
-  } catch {
-    return false;
-  }
-}
-
-export async function hasStoreKitPro(): Promise<boolean> {
-  if (Platform.OS !== 'ios') return false;
-  return readProEntitlement();
-}
-
-export async function refreshEntitlements() {
-  if (Platform.OS !== 'ios') return null;
+async function readProEntitlement(): Promise<boolean | null> {
   if (!(await ensureConnection())) return null;
-  const [storePro, reportBuyer, trialPro] = await Promise.all([
+  return withTimeout(async () => {
+    const active = await getActiveSubscriptions(PRO_SUB_IDS);
+    if (active.some((s) => s.isActive)) return true;
+    return !!(await currentEntitlementIOS(PRODUCT_IDS.lifetime));
+  }, STORE_READ_MS, null);
+}
+
+async function readReportBuyer(): Promise<boolean | null> {
+  if (!(await ensureConnection())) return null;
+  return withTimeout(async () => !!(await currentEntitlementIOS(PRODUCT_IDS.nameReport)), STORE_READ_MS, null);
+}
+
+/** Asks the store what is owned. Always answers within a few seconds; `null` fields mean "unknown, keep what is saved". */
+export async function refreshEntitlements(): Promise<StoreAnswer> {
+  const [store, reportBuyer, trial] = await Promise.all([
     readProEntitlement(),
     readReportBuyer(),
-    isLifetimeTrialPro(),
+    withTimeout(() => getLifetimeTrialStatus(), STORE_READ_MS, { active: false, expired: false }),
   ]);
-  return { pro: storePro || trialPro, reportBuyer };
+  return { pro: proAnswer(store, trial, Platform.OS === 'ios'), reportBuyer };
 }
 
-export async function restore() {
-  if (!(await ensureConnection())) return null;
-  try {
-    await restorePurchases();
-    return await refreshEntitlements();
-  } catch {
-    return await refreshEntitlements();
+type SetEnt = (p: (cur: { ent: Entitlements }) => { ent: Entitlements }) => Promise<boolean>;
+/** Refresh from the store and save the result over whatever the state is by then. */
+export async function syncEntitlements(set: SetEnt): Promise<StoreAnswer> {
+  const answer = await refreshEntitlements();
+  await set((cur) => ({ ent: mergeEntitlements(cur.ent, answer) }));
+  return answer;
+}
+
+/** Restore from the App Store. `synced` is false when the user cancelled or the store could not be reached. */
+export async function restore(): Promise<{ answer: StoreAnswer; synced: boolean }> {
+  let synced = false;
+  if (await ensureConnection()) {
+    try { await restorePurchases(); synced = true; } catch { /* reported through `synced` */ }
   }
+  return { answer: await refreshEntitlements(), synced };
 }
 
 export type BuyResult = { ok: true } | { ok: false; cancelled: boolean; message?: string };
@@ -190,9 +200,11 @@ function productKind(sku: string): 'subs' | 'in-app' {
   return PRO_SUB_IDS.includes(sku as (typeof PRO_SUB_IDS)[number]) ? 'subs' : 'in-app';
 }
 
+const PENDING = 'Your purchase is waiting for approval. It unlocks here as soon as the App Store confirms it.';
+
 async function purchaseSku(sku: string, options?: { withTrial?: boolean }): Promise<BuyResult> {
   if (!(await ensureConnection())) {
-    return { ok: false, cancelled: false, message: 'Purchases are not set up in this build.' };
+    return { ok: false, cancelled: false, message: 'The App Store is not available right now. You have not been charged. Please try again.' };
   }
   await logPurchaseAttempt(sku);
   try {
@@ -205,10 +217,12 @@ async function purchaseSku(sku: string, options?: { withTrial?: boolean }): Prom
       const eligible = await isEligibleForIntroOfferIOS(subscriptionGroupId);
       if (eligible) await logTrialStart(sku);
     }
-    await requestPurchase(request);
-    return { ok: true };
+    const result = await requestPurchase(request);
+    if (isPurchased(result, type === 'subs' ? PRO_SUB_IDS : [sku])) return { ok: true };
+    return { ok: false, cancelled: false, message: PENDING };
   } catch (e: unknown) {
     if (isUserCancelledError(e)) return { ok: false, cancelled: true };
+    if ((e as { code?: string })?.code === ErrorCode.DeferredPayment) return { ok: false, cancelled: false, message: PENDING };
     const message = e instanceof Error ? e.message : 'Purchase failed';
     await logPurchaseFail(sku, message);
     return { ok: false, cancelled: false, message };
@@ -219,9 +233,10 @@ export async function buyNameReport(_profileId: string, _email: string): Promise
   return purchaseSku(PRODUCT_IDS.nameReport);
 }
 
-export async function reportPrice(fallback: string): Promise<string> {
+/** The store's own price, or null while it is not known. Never a price written in the app. */
+export async function reportPrice(): Promise<string | null> {
   const p = await loadCatalogProduct(PRODUCT_IDS.nameReport, 'in-app');
-  return p?.displayPrice ?? fallback;
+  return p?.displayPrice ?? null;
 }
 
 export type ProPlan = {
@@ -243,7 +258,7 @@ async function loadCatalogProduct(sku: string, type: 'subs' | 'in-app') {
   const cached = cachedProducts.get(sku);
   if (cached) return cached;
   try {
-    const items = await loadProducts({ skus: [sku], type });
+    const items = await withTimeout(() => loadProducts({ skus: [sku], type }), CATALOG_MS, null);
     const item = items?.[0];
     if (item) cachedProducts.set(sku, item);
     return item ?? null;
@@ -257,10 +272,9 @@ export async function proPlans(): Promise<ProPlan[]> {
   if (!(await ensureConnection())) return [];
   try {
     const [subs, inApps] = await Promise.all([
-      loadProducts({ skus: PRO_SUB_IDS, type: 'subs' }),
-      loadProducts({ skus: [PRODUCT_IDS.lifetime], type: 'in-app' }),
+      withTimeout(() => loadProducts({ skus: PRO_SUB_IDS, type: 'subs' }), CATALOG_MS, null),
+      withTimeout(() => loadProducts({ skus: [PRODUCT_IDS.lifetime], type: 'in-app' }), CATALOG_MS, null),
     ]);
-    cachedProducts.clear();
     for (const item of [...(subs ?? []), ...(inApps ?? [])]) {
       cachedProducts.set(item.id, item);
       if (item.platform === 'ios' && item.type === 'subs' && 'subscriptionGroupIdIOS' in item) {
@@ -284,22 +298,14 @@ export async function proPlans(): Promise<ProPlan[]> {
   }
 }
 
+/** Whether the App Store will really give this Apple ID the free trial. Unknown counts as no. */
 export async function introTrialEligible(): Promise<boolean> {
-  if (!subscriptionGroupId || Platform.OS !== 'ios') return false;
-  try {
-    return await isEligibleForIntroOfferIOS(subscriptionGroupId);
-  } catch {
-    return false;
-  }
+  const group = subscriptionGroupId;
+  if (!group || Platform.OS !== 'ios') return false;
+  return withTimeout(() => isEligibleForIntroOfferIOS(group), STORE_READ_MS, false);
 }
 
 export async function buyPlan(plan: ProPlan, options?: { hasTrial?: boolean }): Promise<BuyResult> {
   const withTrial = plan.key === 'annual' && !!options?.hasTrial;
   return purchaseSku(plan.productId, { withTrial });
-}
-
-/** @deprecated Native paywall only; kept for type compatibility during migration. */
-export async function showProPaywall(): Promise<boolean> {
-  const ent = await refreshEntitlements();
-  return !!ent?.pro;
 }

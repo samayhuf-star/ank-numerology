@@ -13,8 +13,7 @@ export default function TabsLayout() {
   const latest = useRef(s);
   useEffect(() => { latest.current = s; }, [s]);
   const onTabFocus = useCallback(() => {
-    const snap = latest.current;
-    void recordKeyActionAndMaybePaywall(snap, set, router).then(() => { if (!snap.ent.pro) void maybeShowInterstitial(false); });
+    void recordKeyActionAndMaybePaywall(latest.current, set, router).then((paywall) => { if (!paywall && !latest.current.ent.pro) void maybeShowInterstitial(false); });
   }, [set, router]);
   const L = (k: Parameters<typeof t>[1]) => t(s.language, k);
   const opt = (title: string, name: 'today' | 'chart' | 'names' | 'forecast') => ({

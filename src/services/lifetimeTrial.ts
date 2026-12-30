@@ -1,3 +1,5 @@
+// Earlier versions offered a 7-day Lifetime trial run by the app. It is no longer offered (trials come only from the App Store).
+// A trial that already started is still honoured until it ends.
 import * as SecureStore from 'expo-secure-store';
 
 const KEY = 'ank.lifetimeTrial.v1';
@@ -34,18 +36,4 @@ export async function getLifetimeTrialStatus(now = Date.now()): Promise<Lifetime
   const endsAt = record.startedAt + LIFETIME_TRIAL_DAYS * MS_PER_DAY;
   const active = now < endsAt;
   return { eligible: false, active, expired: !active, endsAt };
-}
-
-export async function startLifetimeTrial(now = Date.now()): Promise<LifetimeTrialStatus> {
-  const current = await getLifetimeTrialStatus(now);
-  if (!current.eligible || current.active) return current;
-  const record: LifetimeTrialRecord = { startedAt: now, consumed: true };
-  await SecureStore.setItemAsync(KEY, JSON.stringify(record));
-  const endsAt = now + LIFETIME_TRIAL_DAYS * MS_PER_DAY;
-  return { eligible: false, active: true, expired: false, endsAt };
-}
-
-export async function isLifetimeTrialPro(now = Date.now()): Promise<boolean> {
-  const status = await getLifetimeTrialStatus(now);
-  return status.active;
 }

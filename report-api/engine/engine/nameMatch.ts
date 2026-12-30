@@ -1,12 +1,12 @@
 // Builds the Name Match report: how a name's Chaldean number is worked out, how it compares with the birth numbers,
 // and what a different spelling would change. Unlike the Future report, this one SHOWS the working, step by step.
-import { CHALDEAN, mulank, bhagyank, reduce, loShuGrid } from './numerology.ts';
+import { CHALDEAN, mulank, bhagyank, reduce, loShuGrid, latin } from './numerology.ts';
 import { missingDigits } from './loshu.ts';
 import { variants } from './nameReport.ts';
 import { MULANK, PLANET } from '../content/en.ts';
 import type { Block, Page } from './fullReport.ts';
 
-const clean = (s: string) => s.normalize('NFKD').replace(/[^A-Za-z ]/g, '').replace(/\s+/g, ' ').trim();
+const clean = (s: string) => latin(s).replace(/[^A-Za-z ]/g, '').replace(/\s+/g, ' ').trim();
 const lettersOf = (w: string) => [...w.toUpperCase().replace(/[^A-Z]/g, '')];
 
 export type Working = { words: { word: string; letters: { ch: string; v: number; run: number }[]; sub: number }[]; total: number; steps: string[]; number: number; compound: number | null };

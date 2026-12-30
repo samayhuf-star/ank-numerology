@@ -3,13 +3,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
 import * as SplashScreen from 'expo-splash-screen';
 import type { Entitlements, Usage } from '../logic/entitlements.ts';
-import { newUsage } from '../logic/entitlements.ts';
+import { decodeState, initialState } from '../logic/savedState';
+import { SAVED_DATA_MS, withTimeout } from '../logic/startup';
 import { createSaveQueue } from '../logic/persistence';
 import { C, F } from '../theme';
 import { CONFIG } from '../config';
-import { DEFAULT_REMINDERS, normalizeNotif, type ReminderPrefs } from '../services/reminders';
-import { isLifetimeTrialPro } from '../services/lifetimeTrial';
-import { refreshEntitlements } from '../services/purchases';
+import type { ReminderPrefs } from '../services/reminders';
 
 export type Profile = { id: string; name: string; day: number; month: number; year: number };
 export type Notif = ReminderPrefs;
@@ -36,28 +35,14 @@ export type Order = {
   ownerId?: string;
 };
 const KEY = 'ank.state.v1';
-const initial: State = {
-  loaded: false, onboarded: false, language: 'en', focus: [], profiles: [], activeId: null,
-  usage: newUsage(), ent: { reportBuyer: false, pro: false }, paidProfiles: [], unusedReports: 0,
-  notif: DEFAULT_REMINDERS, startDay: 0, lastOpenDay: 0, email: '', pendingOrders: [],
-};
 type Ctx = { s: State; set: (p: Partial<State> | ((s: State) => Partial<State>)) => Promise<boolean>; active: Profile | null };
 const StoreCtx = createContext<Ctx | null>(null);
 
-function decode(raw: string | null): State {
-  if (raw === null) return { ...initial, loaded: true };
-  const saved = JSON.parse(raw);
-  if (!saved || typeof saved !== 'object' || Array.isArray(saved) || !Array.isArray(saved.profiles)) throw new Error('Invalid saved history');
-  if (!saved.profiles.every((p: Profile) => p && typeof p.id === 'string' && typeof p.name === 'string' && Number.isInteger(p.day) && Number.isInteger(p.month) && Number.isInteger(p.year))) throw new Error('Invalid saved profile');
-  if (saved.pendingOrders !== undefined && (!Array.isArray(saved.pendingOrders) || !saved.pendingOrders.every((o: Order) => o && typeof o.id === 'string' && typeof o.email === 'string' && typeof o.appUserId === 'string' && o.profile && typeof o.profile.id === 'string' && typeof o.profile.name === 'string' && Number.isFinite(o.createdAt)))) throw new Error('Invalid orders');
-  return { ...initial, ...saved, loaded: true, ent: { ...initial.ent, ...saved.ent }, notif: normalizeNotif(saved.notif && typeof saved.notif === 'object' ? saved.notif : undefined) };
-}
-
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [s, setS] = useState<State>(initial);
+  const [s, setS] = useState<State>(initialState);
   const [loadError, setLoadError] = useState(false);
   const [saveError, setSaveError] = useState(false);
-  const current = useRef(initial);
+  const current = useRef(initialState);
   const writable = useRef(false);
   const [save] = useState(() => createSaveQueue<State>(async value => {
     const { loaded: _loaded, ...rest } = value;
@@ -66,14 +51,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const load = useCallback(async () => {
     writable.current = false;
     try {
-      const value = decode(await AsyncStorage.getItem(KEY));
-      const ent = await refreshEntitlements();
-      if (ent) {
-        value.ent = { ...value.ent, pro: ent.pro, reportBuyer: ent.reportBuyer || value.ent.reportBuyer };
-      } else {
-        const trialPro = await isLifetimeTrialPro();
-        value.ent = { ...value.ent, pro: trialPro };
-      }
+      // Saved data only. The App Store is asked in the background (see Boot), so it can never hold up the first screen.
+      const value = await withTimeout(async () => decodeState(await AsyncStorage.getItem(KEY)), SAVED_DATA_MS, null);
+      if (!value) throw new Error('Saved data could not be read');
       current.current = value; setS(value); setLoadError(false); writable.current = true;
     } catch {
       setLoadError(true); await SplashScreen.hideAsync().catch(() => {});
@@ -108,4 +88,4 @@ export function useStore() {
   if (!c) throw new Error('StoreProvider missing');
   return c;
 }
-export const freshState = (): State => ({ ...initial, usage: newUsage(), loaded: true });
+export { freshState } from '../logic/savedState';

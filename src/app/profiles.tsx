@@ -4,9 +4,10 @@ import { useRouter } from 'expo-router';
 import { BirthFields } from '../components/BirthFields';
 import { Button, Card, Eyebrow, Field, H1, P, Screen } from '../components/ui';
 import { useStore, type Profile } from '../store';
-import { isValidDate, mulank } from '../engine/numerology';
+import { mulank } from '../engine/numerology';
 import { t } from '../i18n';
 import { C, F } from '../theme';
+import { isDateOk, isNameOk } from '../logic/onboardingFlow';
 import { proFeatureRoute } from '../logic/paywall';
 
 export default function Profiles() {
@@ -20,8 +21,8 @@ export default function Profiles() {
   const [pendingRemove, setPendingRemove] = useState<string | null>(null);
   const L = (k: Parameters<typeof t>[1]) => t(s.language, k);
   const day = parseInt(d, 10), month = parseInt(m, 10), year = parseInt(y, 10);
-  const dateOk = isValidDate(day, month, year) && year >= 1900 && year <= new Date().getFullYear();
-  const nameOk = name.replace(/[^A-Za-z]/g, '').length >= 2;
+  const dateOk = isDateOk({ d, m, y });
+  const nameOk = isNameOk(name);
   const dim = (month >= 1 && month <= 12 && year >= 1900) ? new Date(Date.UTC(year, month, 0)).getUTCDate() : 31;
   const dobErr = (tried && !dateOk) ? {
     day: !d ? L('dob.pickDay') : (day > dim ? L('dob.error') : undefined),

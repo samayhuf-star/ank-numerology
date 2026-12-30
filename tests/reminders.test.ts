@@ -159,3 +159,17 @@ test('the combined plan stays within the iOS pending cap and avoids medical or A
     assert.ok(note.body.length <= 180);
   }
 });
+
+test('tips use the numbers of the day they appear and never arrive at night', () => {
+  const start = new Date(2027, 0, 31, 9, 30); // the 31st: "31 days later" used to skip February
+  const at = (time: string) => buildReminderPlan({ now: start, profile, prefs: { ...off, tips: 'yes', time }, tipsAllowed: true, nudge: { startDay: 0, lastOpenDay: Number.MAX_SAFE_INTEGER } }).filter((x) => x.kind === 'tips');
+  const tips = at('08:00');
+  for (const tip of tips) {
+    const t = todayNumber(profile.day, profile.month, tip.date);
+    if (tip.data.angle === 'personalDay') assert.match(tip.title, new RegExp(`Today is a ${t.day} day`));
+    if (tip.data.angle === 'forecast') assert.match(tip.title, new RegExp(`is a ${todayNumber(profile.day, profile.month, new Date(tip.date.getFullYear(), tip.date.getMonth() + 1, 1)).month} month`));
+    if (tip.data.angle === 'luckyColour') assert.ok(tip.title.includes(luckyColourShort(t.day)));
+  }
+  assert.ok(tips.some((x) => x.data.angle === 'personalDay') && tips.some((x) => x.data.angle === 'forecast'));
+  for (const time of ['20:00', '21:30', '23:00']) for (const tip of at(time)) assert.equal(tip.date.getHours(), 21, time);
+});

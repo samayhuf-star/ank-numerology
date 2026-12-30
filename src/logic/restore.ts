@@ -19,3 +19,11 @@ export function mergeRestored<T extends P>(profiles: T[], paidProfiles: string[]
   }
   return { profiles: out, paidProfiles: [...paid] };
 }
+
+type Access = { profiles: P[]; paidProfiles: string[]; ent: { pro: boolean; reportBuyer: boolean } };
+/** Patch for the state as it is now, so profiles or Pro changed while the server was answering are kept. */
+export function applyRestored<S extends Access>(cur: S, r: { profiles: RestoredProfile[]; unused: number }) {
+  const m = mergeRestored(cur.profiles as S['profiles'][number][], cur.paidProfiles, r.profiles);
+  const any = r.profiles.length > 0 || r.unused > 0;
+  return { profiles: m.profiles as S['profiles'], paidProfiles: m.paidProfiles, unusedReports: r.unused, ent: any ? { ...cur.ent, reportBuyer: true } : cur.ent };
+}

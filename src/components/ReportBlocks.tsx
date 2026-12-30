@@ -1,10 +1,8 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { Button, Card, LoShuGridView, P, Table, Tile } from './ui';
 import type { Block } from '../engine/fullReport';
 import { C, F } from '../theme';
-import { PRICE_FALLBACK } from '../engine/complete';
-import { useEffect, useState } from 'react';
 import { reportPrice } from '../services/purchases';
 
 const H2 = ({ children }: { children: string }) => <Text style={{ fontFamily: F.serif, fontSize: 20, color: C.text, marginTop: 6 }}>{children}</Text>;
@@ -24,18 +22,17 @@ export function Blocks({ blocks }: { blocks: Block[] }) {
   })}</>;
 }
 
-/** Price shown on offers. Real store price when purchases are configured, otherwise India-or-world fallback by device region. */
-export function useReportPrice() {
-  const region = (() => { try { return Intl.DateTimeFormat().resolvedOptions().locale.split('-')[1] ?? ''; } catch { return ''; } })();
-  const fallback: string = region === 'IN' ? PRICE_FALLBACK.IN : PRICE_FALLBACK.world;
-  const [p, setP] = useState(fallback);
-  useEffect(() => { let on = true; reportPrice(fallback).then((x) => on && setP(x)); return () => { on = false; }; }, [fallback]);
+/** The App Store's price for the Complete Report, or null until the store answers. Never a price written in the app. */
+export function useReportPrice(): string | null {
+  const [p, setP] = useState<string | null>(null);
+  useEffect(() => { let on = true; void reportPrice().then((x) => { if (on) setP(x); }); return () => { on = false; }; }, []);
   return p;
 }
+export const withPrice = (label: string, price: string | null) => (price ? `${label} · ${price}` : label);
 
 /** One-line pitch shown under each free card. */
 export function PitchStrip({ onPress }: { onPress: () => void }) {
   const price = useReportPrice();
-  return <Card gold><Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 14 }}>Want the full picture?</Text><P size={13} muted={false}>The Complete Report shows your name worked out in detail, every year ahead and each month, in one report.</P><Button title={`Get the Complete Report · ${price}`} onPress={onPress} /></Card>;
+  return <Card gold><Text style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 14 }}>Want the full picture?</Text><P size={13} muted={false}>The Complete Report shows your name worked out in detail, every year ahead and each month, in one report.</P><Button title={withPrice('Get the Complete Report', price)} onPress={onPress} /></Card>;
 }
 export { LoShuGridView };

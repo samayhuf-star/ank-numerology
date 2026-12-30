@@ -20,14 +20,19 @@ export default function Settings() {
     setBusy(true); setError('');
     try {
       await cancelAllReminders();
-      if (!(await set(freshState()))) { setError('The deletion has not been saved yet. Retry the save notice before closing Ank.'); return; }
+      if (!(await set((cur) => freshState(cur.ent.pro)))) { setError('The deletion has not been saved yet. Retry the save notice before closing Ank.'); return; }
       router.replace('/onboarding');
     } catch { setError('We couldn’t clear reminders. Your saved profiles have not been removed. Try again.'); }
     finally { setBusy(false); }
   }
   const enabling = (p: Partial<Notif>) => !!(p.daily || p.practice || p.weekly || p.yearNote || p.tips === 'yes');
+  const [blocked, setBlocked] = useState(false);
   const setNotif = async (p: Partial<Notif>) => {
-    if (enabling(p) && !(await requestPermission())) return;
+    if (enabling(p)) {
+      const allowed = await requestPermission().catch(() => false);
+      setBlocked(!allowed);
+      if (!allowed) return;
+    }
     await set((cur) => ({ notif: { ...cur.notif, ...p } }));
     if (p.tips) setPushConsent(p.tips === 'yes');
   };
@@ -63,6 +68,7 @@ export default function Settings() {
           <Picker label="Hour (24h)" value={hh || '08'} options={Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))} onChange={(v) => setNotif({ time: `${v}:${mm || '00'}` })} />
           <Picker label="Minute" value={mm || '00'} options={Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))} onChange={(v) => setNotif({ time: `${hh || '08'}:${v}` })} />
         </View>
+        {blocked ? <><Text accessibilityRole="alert" style={{ color: C.warn, fontFamily: F.sans, lineHeight: 20 }}>Notifications are turned off for Ank. Allow them in your phone’s settings, then try again.</Text><Button kind="ghost" title="Open phone settings" onPress={() => { void Linking.openSettings(); }} /></> : null}
         <P size={12}>Scheduled on this device only. Nothing in these reminders is sent to a server. Default time is 8:00.</P>
         {anyOn && !allOn ? <Button kind="ghost" title="Turn off all local reminders" onPress={() => setNotif({ daily: false, practice: false, weekly: false, yearNote: false })} /> : null}
       </Card>

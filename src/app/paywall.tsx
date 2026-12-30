@@ -6,15 +6,16 @@ import { Button, Card, Eyebrow, H1, P, Screen } from '../components/ui';
 import { useStore } from '../store';
 import { useAuth } from '../services/auth';
 import { restoreReports } from '../services/restoreReports';
-import { buyPlan, proPlans, purchasesReady, refreshEntitlements, restore, type ProPlan } from '../services/purchases';
+import { buyPlan, introTrialEligible, proPlans, purchasesReady, restore, syncEntitlements, type ProPlan } from '../services/purchases';
 import { CONFIG } from '../config';
 import { C, F } from '../theme';
-import { logPaywallView, logTrialStart, type PaywallPlacement } from '../services/analytics';
+import { logPaywallView, type PaywallPlacement } from '../services/analytics';
 import { setAdContext } from '../ads/fullscreen';
 import { markAutomaticPaywallShown } from '../logic/paywallPrompt';
-import { getLifetimeTrialStatus, startLifetimeTrial } from '../services/lifetimeTrial';
+import { applyRestored } from '../logic/restore';
+import { mergeEntitlements } from '../logic/entitlements';
 import {
-  BENEFITS, defaultPlan, fallbackOffers, headlineFor, lifetimePlanWithAppTrial, offersFromStore, planCta, type PlanKey, type PlanOffer, type StorePlan,
+  BENEFITS, defaultPlan, headlineFor, offersFromStore, planCta, type PlanKey, type PlanOffer, type StorePlan,
 } from '../logic/paywall';
 
 function Badge({ children }: { children: string }) {
@@ -25,7 +26,7 @@ function Badge({ children }: { children: string }) {
   );
 }
 
-function storePlans(plans: ProPlan[]): StorePlan[] {
+function storePlans(plans: ProPlan[], trialEligible: boolean): StorePlan[] {
   return plans.map((p) => {
     const sub = p.product as {
       introductoryPricePaymentModeIOS?: string;
@@ -36,7 +37,7 @@ function storePlans(plans: ProPlan[]): StorePlan[] {
     const periodCount = parseInt(sub.introductoryPriceNumberOfPeriodsIOS ?? '0', 10) || 0;
     const periodUnit = String(sub.introductoryPriceSubscriptionPeriodIOS ?? 'DAY');
     const freeIntro = sub.introductoryPricePaymentModeIOS === 'free-trial';
-    const intro = freeIntro && periodCount > 0
+    const intro = trialEligible && freeIntro && periodCount > 0
       ? { price: 0, periodUnit, periodNumberOfUnits: periodCount }
       : null;
     return {
@@ -61,8 +62,6 @@ function parsePlanSelect(raw: string | string[] | undefined): PlanKey | undefine
   return undefined;
 }
 
-const LIFETIME_APP_TRIAL_ANALYTICS_ID = 'ank_pro_lifetime_app_trial';
-
 // Native StoreKit paywall (expo-iap). Live prices only — no RevenueCat offerings.
 export default function Paywall() {
   const router = useRouter();
@@ -85,7 +84,6 @@ export default function Paywall() {
   const [catalog, setCatalog] = useState<ProPlan[]>([]);
   const [offers, setOffers] = useState<PlanOffer[]>([]);
   const [pick, setPick] = useState<PlanKey>(initialSelect ?? 'annual');
-  const [lifetimeTrialEligible, setLifetimeTrialEligible] = useState(false);
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const viewed = useRef(false);
@@ -94,28 +92,22 @@ export default function Paywall() {
     setReady(false);
     setLoadError(null);
     try {
-      const trialStatus = await getLifetimeTrialStatus();
-      setLifetimeTrialEligible(trialStatus.eligible);
-      if (!purchasesReady()) {
-        setLoadError('In-app purchases are not available on this device.');
+      if (!(await purchasesReady())) {
+        setLoadError('The App Store is not available right now. Check your connection and try again.');
         setCatalog([]);
-        setOffers(lifetimePlanWithAppTrial(fallbackOffers(), { eligible: trialStatus.eligible }));
+        setOffers([]);
         return;
       }
       const plans = await proPlans();
-      const base = plans.length ? offersFromStore(storePlans(plans)) : fallbackOffers();
-      const next = lifetimePlanWithAppTrial(base, { eligible: trialStatus.eligible });
+      const next = offersFromStore(storePlans(plans, plans.length > 0 && await introTrialEligible()));
       setCatalog(plans);
       setOffers(next);
       setPick(initialSelect && next.some((o) => o.key === initialSelect) ? initialSelect : defaultPlan(next));
-      if (!plans.length) {
-        setLoadError('We could not load subscription plans from the App Store. Prices below are typical; tap Retry or continue when the store responds.');
-      }
-    } catch (e: unknown) {
-      setLoadError(e instanceof Error ? e.message : 'Could not load plans from the App Store.');
+      if (!plans.length) setLoadError('We could not load the plans from the App Store. Check your connection and try again.');
+    } catch {
+      setLoadError('We could not load the plans from the App Store. Check your connection and try again.');
       setCatalog([]);
-      setOffers(lifetimePlanWithAppTrial(fallbackOffers(), { eligible: false }));
-      setPick(initialSelect ?? 'annual');
+      setOffers([]);
     } finally {
       setReady(true);
     }
@@ -133,39 +125,17 @@ export default function Paywall() {
   const chosen = offers.find((p) => p.key === pick) ?? offers[0];
   const chosenPlan = catalog.find((p) => p.key === chosen?.key);
 
-  async function apply() {
-    const e = await refreshEntitlements();
-    if (e) set((c) => ({ ent: { pro: e.pro, reportBuyer: e.reportBuyer || c.ent.reportBuyer } }));
-    return e;
-  }
-
   function dismiss() {
     if (placement === 'post_onboarding' || nextStep === 'done') {
       // Home. replace so the paywall (and onboarding) are gone from the back stack.
       router.replace('/(tabs)/today');
       return;
     }
-    router.back();
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/today');
   }
 
   async function buy() {
-    if (chosen?.key === 'lifetime' && chosen.hasTrial && lifetimeTrialEligible) {
-      inFlight.current = true;
-      setBusy(true);
-      setMsg('');
-      try {
-        const status = await startLifetimeTrial();
-        if (status.active) {
-          await logTrialStart(LIFETIME_APP_TRIAL_ANALYTICS_ID);
-          set((c) => ({ ent: { ...c.ent, pro: true } }));
-          dismiss();
-        } else setMsg('This device has already used the Lifetime free trial.');
-      } finally {
-        inFlight.current = false;
-        setBusy(false);
-      }
-      return;
-    }
     if (!chosenPlan || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -173,8 +143,10 @@ export default function Paywall() {
     try {
       const r = await buyPlan(chosenPlan, { hasTrial: chosen?.hasTrial });
       if (r.ok) {
-        const e = await apply();
-        if (e?.pro) dismiss();
+        // The store confirmed this purchase, so Pro is on even if the follow-up check is slow.
+        const e = await syncEntitlements(set);
+        await set((c) => ({ ent: mergeEntitlements(c.ent, { pro: true, reportBuyer: e.reportBuyer }) }));
+        dismiss();
       } else if (!r.cancelled) setMsg(r.message ?? 'Purchase failed');
     } finally {
       inFlight.current = false;
@@ -183,34 +155,25 @@ export default function Paywall() {
   }
 
   async function doRestore() {
-    if (!auth.account) {
-      router.push('/account');
-      return;
-    }
-    if (!auth.billingReady) {
-      setMsg('Connect your verified purchase account first. Open Manage account and retry.');
-      return;
-    }
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setMsg('');
     try {
-      const e = await restore();
-      if (e) set((c) => ({ ent: { pro: e.pro, reportBuyer: e.reportBuyer || c.ent.reportBuyer } }));
-      const rep = await restoreReports(s);
-      if (rep) {
-        const { restoredCount, ...patch } = rep;
-        set(patch);
-      }
-      const found = !!(e?.pro || e?.reportBuyer || rep?.restoredCount || rep?.unusedReports);
+      // Ank Pro belongs to the Apple ID, so no sign-in is needed. Only Complete Reports need the email account.
+      const { answer, synced } = await restore();
+      await set((c) => ({ ent: mergeEntitlements(c.ent, answer) }));
+      const rep = auth.billingReady ? await restoreReports() : null;
+      if (rep) await set((c) => applyRestored(c, rep));
       const parts = [
-        e?.pro ? 'Ank Pro restored.' : '',
-        rep?.restoredCount ? `${rep.restoredCount} Complete Report${rep.restoredCount > 1 ? 's' : ''} unlocked again.` : '',
-        rep?.unusedReports ? 'You have a Complete Report you have not used yet. Open Name Report to get it.' : '',
-        !rep && e?.reportBuyer ? 'Could not reach our server to unlock your reports. Check your connection and restore again.' : '',
+        answer.pro ? 'Ank Pro restored.' : '',
+        rep?.profiles.length ? `${rep.profiles.length} Complete Report${rep.profiles.length > 1 ? 's' : ''} unlocked again.` : '',
+        rep?.unused ? 'You have a Complete Report you have not used yet. Open Name Report to get it.' : '',
+        !rep && auth.billingReady ? 'Could not reach our server to check your Complete Reports. Check your connection and restore again.' : '',
+        !auth.billingReady ? 'To restore Complete Reports, sign in with your email below.' : '',
       ].filter(Boolean);
-      setMsg(parts.length ? parts.join(' ') : found ? 'Purchases restored.' : 'No purchases found to restore.');
+      if (!answer.pro) parts.unshift(synced && answer.pro === false ? 'No Ank Pro purchase was found for this Apple ID.' : 'The App Store did not finish the restore. Check your connection and try again.');
+      setMsg(parts.join(' '));
     } catch {
       setMsg('Could not restore. Please try again.');
     } finally {
@@ -219,9 +182,8 @@ export default function Paywall() {
     }
   }
 
-  const lifetimeAppTrialCta = chosen?.key === 'lifetime' && chosen.hasTrial && lifetimeTrialEligible;
-  const canPurchase = lifetimeAppTrialCta || (!!chosenPlan && !loadError);
-  const cta = loadError && !chosenPlan && !lifetimeAppTrialCta ? 'Retry loading plans' : planCta(chosen, ready && canPurchase);
+  const canPurchase = !!chosenPlan && !loadError;
+  const cta = loadError ? 'Retry loading plans' : planCta(chosen, ready && canPurchase);
   const close = (
     <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={dismiss} hitSlop={8}
       style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.10)' }}>
@@ -229,14 +191,13 @@ export default function Paywall() {
     </Pressable>
   );
 
-  const shownOffers = offers.length ? offers : fallbackOffers();
-  const yearly = shownOffers.find((o) => o.key === 'annual');
+  const yearly = offers.find((o) => o.key === 'annual');
   const trialLine = yearly?.hasTrial && yearly.trialLabel ? `${yearly.trialLabel}, then ${yearly.price} ${yearly.period}` : null;
 
   if (step === 'benefits') return (
     <Screen footer={
       <View style={{ gap: 10 }}>
-        <Text accessibilityLabel="Trial offer" style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 15, lineHeight: 21, textAlign: 'center', opacity: ready ? 1 : 0.6 }}>{trialLine ?? `${yearly?.price ?? ''} ${yearly?.period ?? ''}`.trim()}</Text>
+        <Text accessibilityLabel="Trial offer" style={{ fontFamily: F.sansSemi, color: C.text, fontSize: 15, lineHeight: 21, textAlign: 'center', opacity: ready ? 1 : 0.6 }}>{trialLine ?? (yearly ? `${yearly.price} ${yearly.period}` : ready ? 'Plans could not be loaded' : 'Loading prices from the App Store…')}</Text>
         <Button title={trialLine ? 'Continue' : 'See plans'} onPress={() => { setStep('pricing'); if (loadError) void loadCatalog(); }} />
         <Button kind="ghost" title="Not now" onPress={dismiss} />
       </View>
@@ -259,14 +220,14 @@ export default function Paywall() {
       <Card gold>
         <Eyebrow>Plans and prices</Eyebrow>
         <View style={{ gap: 6, opacity: ready ? 1 : 0.55 }}>
-          {shownOffers.map((o) => (
+          {offers.map((o) => (
             <View key={o.key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
               <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 15, lineHeight: 21 }}>{o.label}</Text>
               <Text style={{ fontFamily: F.sansSemi, color: C.gold, fontSize: 15, lineHeight: 21 }}>{`${o.price} ${o.period}`}</Text>
             </View>
           ))}
         </View>
-        <P size={12}>{ready ? 'Prices are shown in your local currency by the App Store. Cancel anytime in your App Store subscription settings.' : 'Updating prices from the App Store…'}</P>
+        <P size={12}>{loadError ? loadError : ready ? 'Prices are shown in your local currency by the App Store. Cancel anytime in your App Store subscription settings.' : 'Updating prices from the App Store…'}</P>
       </Card>
     </Screen>
   );
@@ -277,8 +238,8 @@ export default function Paywall() {
         {busy ? <ActivityIndicator color={C.gold} /> : null}
         <Button
           title={cta}
-          disabled={busy || (canPurchase ? !ready : !loadError)}
-          onPress={loadError && !canPurchase ? () => void loadCatalog() : buy}
+          disabled={busy || !ready || (!canPurchase && !loadError)}
+          onPress={loadError ? () => void loadCatalog() : buy}
         />
         <Text style={{ fontFamily: F.sans, color: C.muted, fontSize: 13, lineHeight: 18, textAlign: 'center' }}>Cancel anytime in your App Store subscription settings.</Text>
         <Button kind="ghost" title="Restore Purchases" disabled={busy} onPress={doRestore} />
@@ -294,12 +255,11 @@ export default function Paywall() {
       </View>
       <Eyebrow>Ank Pro</Eyebrow>
       <H1>Choose a plan</H1>
-      <P>Prices and the yearly free trial come from the App Store. Lifetime includes a 7-day app-side trial (not a StoreKit intro offer), then a one-time purchase.</P>
+      <P>Prices and any free trial come from the App Store. Subscriptions renew until you cancel. Lifetime is one payment.</P>
       {msg ? <Text accessibilityRole="alert" style={{ color: C.muted, fontFamily: F.sans, lineHeight: 20 }}>{msg}</Text> : null}
       {loadError ? (
         <Card gold>
           <P muted={false}>{loadError}</P>
-          <P size={13}>If this keeps happening, confirm the products are approved in App Store Connect and try again.</P>
         </Card>
       ) : null}
       {!ready ? <ActivityIndicator color={C.gold} /> : null}

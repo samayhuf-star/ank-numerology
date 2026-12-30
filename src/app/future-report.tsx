@@ -6,7 +6,7 @@ import { LockIcon } from '../components/TabIcon';
 import { useStore } from '../store';
 import { reading } from '../engine/reading';
 import { buildComplete } from '../engine/complete';
-import { Blocks, useReportPrice } from '../components/ReportBlocks';
+import { Blocks, useReportPrice, withPrice } from '../components/ReportBlocks';
 import { canOpenFullReport } from '../logic/entitlements';
 import { t } from '../i18n';
 import { C, F } from '../theme';
@@ -31,7 +31,7 @@ export default function FutureReport() {
         <Card gold><LockIcon /><P muted={false}>One payment for this profile opens the whole report. Ank Pro does not include it.</P></Card>
         <Table head={['Inside', 'Pages']} widths={[2.4, 0.6]} rows={[
           ['Part 1: your name worked out step by step and matched to your birth numbers', 9], ['Part 2: who you are and where life is heading', 3], ['Your Lo Shu grid, strengths, gaps and arrows', 4], ['Your last three years and this year in detail', 3], ['Month by month for 12 months', 6], ['Best and careful windows', 1], ['Your next five years, year by year', 5], ['Career, money, love and wellbeing', 5], ['Lucky colours, remedies and a 30-day plan', 2]]} />
-        <Button title={`Get the Complete Report · ${price}`} onPress={() => router.push('/name-report')} />
+        <Button title={withPrice('Get the Complete Report', price)} onPress={() => router.push('/name-report')} />
         <Button kind="ghost" title="Back" onPress={() => router.back()} />
       </Screen>);
   }
